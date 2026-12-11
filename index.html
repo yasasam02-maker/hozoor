@@ -1,768 +1,207 @@
-# فعال‌سازی سه موتور تشخیص
+# تفکیک اسکرین‌شات + دو دکمه تشخیص
 
-سه گزینه کاملاً مستقل اضافه شد. کاربر در تنظیمات انتخاب می‌کند از کدام استفاده شود (یا حالت «خودکار» بگذارد). این کار سبب می‌شود اگر یک سرویس کار نکرد، کل کار شما متوقف نشود.
+## چه چیزی تغییر کرد
 
-| موتور | نیاز به کلید | نیاز به VPN | کیفیت | مخصوص |
-|---|---|---|---|---|
-| **Gemini** | از `aistudio.google.com` | بله (همیشه) | عالی | بهترین دقت |
-| **OpenRouter** | از `openrouter.ai` | ممکن است | خیلی خوب | چند مدل رایگان |
-| **OCR محلی** | ندارد | نه | متوسط | همیشه در دسترس |
+| قبل | حالا |
+|---|---|
+| یک کادر آپلود | **دو کادر جدا:** 🟢 حاضرین و 🔴 غایبین |
+| یک دکمه تشخیص | **دو دکمه:** ✨ هوش مصنوعی + ⚡ OCR محلی |
+| فقط یک منطق | **منطق انعطاف‌پذیر:** فقط حاضران، فقط غایبان، یا هر دو |
 
-**جمله طلایی:** حالت خودکار اولویت را به این ترتیب می‌چیند → Gemini → OpenRouter → OCR محلی. هر کدام که اولین کلید معتبر را داشت، همان استفاده می‌شود.
+**منطق کار:**
+- اگر فقط اسکرین‌شات **حاضرین** آپلود کنید → غایبین = لیست کلاس − حاضران
+- اگر فقط اسکرین‌شات **غایبین** آپلود کنید → همان‌ها لیست غایبین می‌شوند
+- اگر **هر دو** را آپلود کنید → لیست غایبین شما مستقیم استفاده می‌شود (و اگر اسمی در هر دو باشد، حاضر در اولویت است)
+
+**دکمه‌ها:**
+- ✨ **تشخیص با هوش مصنوعی** — از کلید Gemini یا OpenRouter که در تنظیمات دارید استفاده می‌کند
+- ⚡ **تشخیص با OCR محلی** — همیشه کار می‌کند، بدون کلید
 
 ---
 
-## کد کامل `index.html`
+## فقط این بخش‌ها را در فایل `index.html` جایگزین کنید
 
-فایل قبلی را کامل جایگزین کنید:
+### ۱) در `<style>`، این CSS را **بعد از** `.thumb-x {...}` اضافه کنید:
+
+```css
+/* ===== Split screenshots ===== */
+.screenshots-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 520px) {
+  .screenshots-grid { grid-template-columns: 1fr 1fr; }
+}
+.screenshots-grid .card { margin-bottom: 0; }
+.dropzone-compact {
+  padding: 18px 12px;
+}
+.dropzone-compact .drop-icon {
+  width: 38px; height: 38px; font-size: 18px; margin-bottom: 6px;
+}
+.dropzone-compact .drop-title { font-size: 12px; }
+.dropzone-compact .drop-sub { font-size: 10.5px; margin-top: 1px; }
+.sec-title { margin: 0; font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+.sec-title.present { color: var(--green); }
+.sec-title.absent { color: var(--red); }
+.run-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.run-buttons .btn { padding: 14px 10px; font-size: 13px; font-weight: 800; }
+@media (max-width: 380px) { .run-buttons { grid-template-columns: 1fr; } }
+```
+
+### ۲) در بخش `<section class="view" id="view-detect">`، کل محتوای آن را با این جایگزین کنید:
 
 ```html
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0a0a0a">
-<title>حضوریاب · تشخیص هوشمند غایبین</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<style>
-*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-:root {
-  --bg: #080808; --bg-2: #0f0f0f; --bg-3: #151515;
-  --bg-card: #111111; --bg-input: #0a0a0a; --bg-hover: #1a1a1a;
-  --border: #232323; --border-2: #1a1a1a;
-  --text: #fafafa; --text-2: #b8b8b8; --text-3: #6b6b6b;
-  --yellow: #facc15; --yellow-2: #fde047; --yellow-3: #eab308;
-  --yellow-glow: rgba(250,204,21,0.15); --yellow-glow-2: rgba(250,204,21,0.25);
-  --green: #10b981; --green-bg: rgba(16,185,129,0.12); --green-bd: rgba(16,185,129,0.3);
-  --red: #ef4444; --red-bg: rgba(239,68,68,0.12); --red-bd: rgba(239,68,68,0.3);
-  --orange: #f59e0b; --orange-bg: rgba(245,158,11,0.12); --orange-bd: rgba(245,158,11,0.3);
-  --r-sm: 10px; --r: 14px; --r-lg: 18px; --r-xl: 22px;
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.3); --shadow: 0 6px 20px rgba(0,0,0,0.4);
-  --shadow-yellow: 0 6px 20px rgba(250,204,21,0.25);
-  --header-h: 62px; --nav-h: 68px;
-}
-html, body {
-  margin: 0; padding: 0;
-  font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, Tahoma, sans-serif;
-  font-size: 15px; line-height: 1.7;
-  color: var(--text); background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-}
-body {
-  background: radial-gradient(ellipse 80% 40% at 50% -10%, rgba(250,204,21,0.08), transparent 60%), var(--bg);
-  min-height: 100vh;
-  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px);
-  padding-top: calc(var(--header-h) + env(safe-area-inset-top));
-}
-.app-header {
-  position: fixed; top: 0; left: 0; right: 0;
-  height: calc(var(--header-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 16px 0 16px;
-  background: #0d0d0d;
-  border-bottom: 1px solid #1a1a1a;
-  display: flex; align-items: center; justify-content: space-between;
-  z-index: 50;
-}
-.brand { display: flex; align-items: center; gap: 12px; }
-.brand-logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--yellow-2), var(--yellow-3)); box-shadow: var(--shadow-yellow); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
-.brand-text h1 { margin: 0; font-size: 15px; font-weight: 800; color: var(--yellow); letter-spacing: -0.3px; line-height: 1.3; }
-.brand-text span { display: block; font-size: 10.5px; color: var(--text-3); font-weight: 500; line-height: 1.3; }
-.header-right { display: flex; align-items: center; gap: 8px; }
-.save-indicator { font-size: 10px; font-weight: 700; color: var(--text-3); padding: 4px 8px; border-radius: 12px; background: #0a0a0a; border: 1px solid #1a1a1a; transition: all 0.3s; white-space: nowrap; }
-.save-indicator.saved { color: var(--green); border-color: var(--green-bd); background: var(--green-bg); }
-.save-indicator.warn { color: var(--red); border-color: var(--red-bd); background: var(--red-bg); }
-.header-btn { width: 40px; height: 40px; border-radius: 12px; background: #151515; border: 1px solid #232323; color: var(--yellow); font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
-.header-btn:active { transform: scale(0.92); background: var(--yellow-glow); }
-.views { max-width: 720px; margin: 0 auto; padding: 16px 14px; }
-.view { display: none; animation: viewIn 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-.view.active { display: block; }
-@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.bottom-nav {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: #0d0d0d; border-top: 1px solid #1a1a1a;
-  display: flex; align-items: stretch; z-index: 50;
-}
-.nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: transparent; border: 0; color: var(--text-3); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s; position: relative; }
-.nav-btn-icon { font-size: 20px; line-height: 1; transition: transform 0.2s; }
-.nav-btn.active { color: var(--yellow); }
-.nav-btn.active .nav-btn-icon { transform: translateY(-2px) scale(1.1); }
-.nav-btn.active::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 36px; height: 3px; background: var(--yellow); border-radius: 0 0 3px 3px; box-shadow: 0 0 12px var(--yellow); }
-.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
-.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
-.card-title { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-.card-title .step { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; background: var(--yellow-glow); border: 1px solid var(--yellow); border-radius: 8px; color: var(--yellow); font-size: 12px; font-weight: 800; }
-.badge { padding: 3px 9px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 20px; font-size: 11px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.hero { margin: 4px 0 18px; }
-.hero-title { font-size: 24px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.5px; line-height: 1.3; }
-.hero-title em { font-style: normal; color: var(--yellow); }
-.hero-sub { font-size: 13px; color: var(--text-3); margin: 0; }
-.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
-.stat { padding: 14px 6px 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); text-align: center; position: relative; overflow: hidden; }
-.stat::before { content: ''; position: absolute; top: 0; left: 20%; right: 20%; height: 2px; background: var(--yellow); opacity: 0.6; border-radius: 2px; }
-.stat.green::before { background: var(--green); }
-.stat.red::before { background: var(--red); }
-.stat.orange::before { background: var(--orange); }
-.stat-num { font-size: 22px; font-weight: 800; color: var(--yellow); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.stat.green .stat-num { color: var(--green); }
-.stat.red .stat-num { color: var(--red); }
-.stat.orange .stat-num { color: var(--orange); }
-.stat-lbl { font-size: 10.5px; color: var(--text-3); font-weight: 600; margin-top: 3px; }
-.quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.quick-action { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: right; color: var(--text); font: inherit; font-family: inherit; transition: all 0.2s; }
-.quick-action:active { transform: scale(0.97); background: var(--bg-hover); }
-.quick-action-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--yellow-glow); border: 1px solid var(--yellow); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--yellow); }
-.quick-action-title { font-weight: 700; font-size: 13.5px; margin-top: 2px; }
-.quick-action-sub { font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
-.form-group { margin-bottom: 12px; }
-.form-group:last-child { margin-bottom: 0; }
-.form-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
-textarea, input[type="text"], input[type="password"], select { width: 100%; padding: 11px 13px; background: var(--bg-input); border: 1.5px solid var(--border); border-radius: var(--r-sm); color: var(--text); font: inherit; font-size: 14px; transition: all 0.2s; -webkit-appearance: none; appearance: none; }
-textarea { min-height: 100px; resize: vertical; line-height: 1.8; }
-textarea::placeholder, input::placeholder { color: var(--text-3); }
-textarea:focus, input:focus, select:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px var(--yellow-glow); }
-select { background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23facc15' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: left 12px center; background-size: 16px; padding-left: 36px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 18px; border: 0; border-radius: var(--r-sm); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.15s; width: 100%; }
-.btn:active { transform: scale(0.98); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: linear-gradient(135deg, var(--yellow-2), var(--yellow-3)); color: #000; box-shadow: var(--shadow-yellow); }
-.btn-secondary { background: var(--bg-3); color: var(--yellow); border: 1.5px solid var(--border); }
-.btn-secondary:active { background: var(--yellow-glow); border-color: var(--yellow); }
-.btn-ghost { background: transparent; color: var(--text-2); border: 1px solid var(--border); }
-.btn-red { background: var(--red); color: white; }
-.btn-lg { padding: 15px 20px; font-size: 15px; font-weight: 800; }
-.btn-sm { padding: 8px 12px; font-size: 12.5px; width: auto; }
-.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.btn-row .btn { flex: 1; min-width: 120px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chips:empty::after { content: 'هنوز دانش‌آموزی اضافه نشده'; width: 100%; text-align: center; padding: 20px; color: var(--text-3); font-size: 12px; border: 1.5px dashed var(--border); border-radius: var(--r-sm); }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 20px; font-size: 12.5px; font-weight: 600; animation: chipIn 0.25s ease; }
-@keyframes chipIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.chip-x { width: 16px; height: 16px; border: 0; background: transparent; color: var(--text-3); cursor: pointer; padding: 0; font-size: 13px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
-.chip-x:active { color: var(--red); background: var(--red-bg); }
-.dropzone { position: relative; padding: 26px 16px; text-align: center; border: 2px dashed var(--border); border-radius: var(--r); background: var(--bg-input); cursor: pointer; transition: all 0.2s; }
-.dropzone.drag { border-color: var(--yellow); background: var(--yellow-glow); }
-.dropzone input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.drop-icon { width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 14px; background: var(--yellow-glow); border: 1.5px solid var(--yellow); color: var(--yellow); display: flex; align-items: center; justify-content: center; font-size: 24px; }
-.drop-title { font-weight: 700; font-size: 13.5px; }
-.drop-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
-.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; margin-top: 10px; }
-.thumb { position: relative; aspect-ratio: 1; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--border); background: var(--bg-input); animation: chipIn 0.25s ease; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb-x { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,0.75); color: white; border: 1px solid rgba(255,255,255,0.15); cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; padding: 0; }
-.progress-block { display: none; margin-top: 12px; padding: 14px; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--r); }
-.progress-block.active { display: block; }
-.progress-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 10px; }
-.progress-track { height: 8px; background: var(--bg-input); border-radius: 6px; overflow: hidden; }
-.progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--yellow-3), var(--yellow-2)); border-radius: 6px; transition: width 0.3s ease; }
-.check-list { display: flex; flex-direction: column; gap: 8px; }
-.check-item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; background: var(--bg-3); border: 1.5px solid var(--border); border-radius: var(--r-sm); cursor: pointer; transition: all 0.15s; animation: chipIn 0.25s ease; }
-.check-item.checked { background: var(--yellow-glow); border-color: var(--yellow); }
-.check-box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--border); background: var(--bg-input); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: transparent; font-size: 14px; font-weight: 800; transition: all 0.15s; }
-.check-item.checked .check-box { background: var(--yellow); border-color: var(--yellow); color: #000; }
-.check-name { flex: 1; font-weight: 600; font-size: 13.5px; }
-.msg-card { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
-.msg-name { font-size: 13px; font-weight: 700; color: var(--yellow); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.msg-body { background: var(--bg-input); border: 1px solid var(--border-2); border-radius: var(--r-sm); padding: 12px; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; color: var(--text-2); }
-.filter-tabs { display: flex; gap: 6px; padding: 4px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--r-sm); margin-bottom: 14px; overflow-x: auto; }
-.filter-tab { flex: 1; min-width: max-content; padding: 8px 12px; background: transparent; border: 0; color: var(--text-3); border-radius: 8px; font: inherit; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
-.filter-tab.active { background: var(--yellow); color: #000; }
-.record { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; margin-bottom: 10px; animation: chipIn 0.25s ease; }
-.record-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.record-name { font-weight: 700; font-size: 14px; color: var(--text); }
-.record-meta { font-size: 11.5px; color: var(--text-3); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; }
-.status-badge { padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; border: 1px solid; cursor: pointer; transition: all 0.15s; }
-.status-pending { color: var(--orange); background: var(--orange-bg); border-color: var(--orange-bd); }
-.status-justified { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
-.status-unjustified { color: var(--red); background: var(--red-bg); border-color: var(--red-bd); }
-.empty { padding: 32px 20px; text-align: center; color: var(--text-3); font-size: 13px; }
-.empty-icon { font-size: 36px; opacity: 0.35; margin-bottom: 10px; }
-.empty-title { font-size: 14px; font-weight: 700; color: var(--text-2); margin-bottom: 4px; }
-.help-note { display: flex; gap: 10px; padding: 11px 13px; background: var(--yellow-glow); border: 1px solid var(--yellow-glow-2); border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); line-height: 1.7; margin-top: 12px; }
-.help-note i { color: var(--yellow); font-style: normal; flex-shrink: 0; font-size: 15px; }
-.info-banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: var(--r); margin-bottom: 14px; }
-.info-banner.green { background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(16,185,129,0.04)); border: 1px solid var(--green-bd); }
-.info-banner.yellow { background: linear-gradient(135deg, rgba(250,204,21,0.08), rgba(250,204,21,0.04)); border: 1px solid var(--yellow-glow-2); }
-.info-banner.red { background: linear-gradient(135deg, rgba(239,68,68,0.1), rgba(239,68,68,0.04)); border: 1px solid var(--red-bd); }
-.info-banner-icon { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
-.info-banner.green .info-banner-icon { background: var(--green-bg); color: var(--green); }
-.info-banner.yellow .info-banner-icon { background: var(--yellow-glow); color: var(--yellow); }
-.info-banner.red .info-banner-icon { background: var(--red-bg); color: var(--red); }
-.info-banner-body strong { display: block; font-size: 13px; font-weight: 700; margin-bottom: 2px; }
-.info-banner.green .info-banner-body strong { color: var(--green); }
-.info-banner.yellow .info-banner-body strong { color: var(--yellow); }
-.info-banner.red .info-banner-body strong { color: var(--red); }
-.info-banner-body p { margin: 0; font-size: 12px; color: var(--text-2); line-height: 1.7; }
-.provider-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; margin-top: 4px; }
-.provider-pill.gemini { background: rgba(66,133,244,0.15); color: #6ba4ff; border: 1px solid rgba(66,133,244,0.3); }
-.provider-pill.openrouter { background: rgba(147,51,234,0.15); color: #c084fc; border: 1px solid rgba(147,51,234,0.3); }
-.provider-pill.local { background: var(--yellow-glow); color: var(--yellow); border: 1px solid var(--yellow-glow-2); }
-.toast { position: fixed; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); left: 50%; transform: translateX(-50%) translateY(120px); background: var(--yellow); color: #000; padding: 12px 22px; border-radius: 24px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow-yellow); opacity: 0; transition: all 0.3s; z-index: 1000; pointer-events: none; max-width: 90%; text-align: center; }
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.toast.error { background: var(--red); color: white; }
-.toast.success { background: var(--green); color: white; }
-.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 200; visibility: hidden; }
-.modal-backdrop.open { opacity: 1; pointer-events: auto; visibility: visible; }
-.modal { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-bottom: none; border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 20px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1); }
-.modal-backdrop.open .modal { transform: translateY(0); }
-.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; }
-.modal-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--yellow); }
-.modal-x { width: 34px; height: 34px; border-radius: 10px; background: var(--bg-3); border: 1px solid var(--border); color: var(--text-2); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
-.storage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.storage-item { padding: 10px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--r-sm); text-align: center; }
-.storage-item .label { font-size: 11px; color: var(--text-3); margin-bottom: 3px; }
-.storage-item .value { font-size: 12px; font-weight: 700; }
-.storage-item .value.ok { color: var(--green); }
-.storage-item .value.fail { color: var(--red); }
-.section-divider { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
-.section-divider h3 { margin: 0 0 10px; font-size: 14px; color: var(--yellow); }
-.section-divider p { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
-</style>
-</head>
-<body>
-
-<header class="app-header">
-  <div class="brand">
-    <div class="brand-logo">📋</div>
-    <div class="brand-text">
-      <h1>حضوریاب هوشمند</h1>
-      <span id="headerSub">سوم ابتدایی · سنجانی بمانی</span>
-    </div>
+<section class="view" id="view-detect">
+  <div class="hero">
+    <h2 class="hero-title"><em>تشخیص هوشمند</em> غایبین</h2>
+    <p class="hero-sub">اسکرین‌شات‌ها را تفکیک کنید، سپس با هوش مصنوعی یا OCR تشخیص دهید</p>
   </div>
-  <div class="header-right">
-    <div class="save-indicator" id="saveStatus">✓ خودکار</div>
-    <button class="header-btn" id="btnSettings" title="تنظیمات">⚙️</button>
-  </div>
-</header>
+  <div id="aiStatusBanner"></div>
 
-<div class="views">
-  <section class="view active" id="view-home">
-    <div class="hero">
-      <h2 class="hero-title">پنل <em>مدیریت حضور</em></h2>
-      <p class="hero-sub">تشخیص هوشمند غایبین از اسکرین‌شات‌های واتساپ</p>
-    </div>
-    <div class="stats-grid">
-      <div class="stat"><div class="stat-num" id="stTotal">۰</div><div class="stat-lbl">کل</div></div>
-      <div class="stat green"><div class="stat-num" id="stPresent">۰</div><div class="stat-lbl">حاضر</div></div>
-      <div class="stat red"><div class="stat-num" id="stAbsent">۰</div><div class="stat-lbl">غایب</div></div>
-      <div class="stat orange"><div class="stat-num" id="stPending">۰</div><div class="stat-lbl">پیگیری</div></div>
-    </div>
-    <div class="quick-actions">
-      <button class="quick-action" data-goto="students"><div class="quick-action-icon">👥</div><div class="quick-action-title">دانش‌آموزان</div><div class="quick-action-sub">مدیریت لیست کلاس</div></button>
-      <button class="quick-action" data-goto="detect"><div class="quick-action-icon">📸</div><div class="quick-action-title">تشخیص غایبین</div><div class="quick-action-sub">سه موتور هوشمند</div></button>
-      <button class="quick-action" data-goto="records"><div class="quick-action-icon">📋</div><div class="quick-action-title">سوابق غیبت</div><div class="quick-action-sub">موجه / غیرموجه</div></button>
-      <button class="quick-action" data-goto="settings"><div class="quick-action-icon">⚙️</div><div class="quick-action-title">تنظیمات</div><div class="quick-action-sub">کلیدها و پشتیبان</div></button>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <div class="card-head"><h3 class="card-title">📌 آخرین غیبت‌ها</h3></div>
-      <div id="homeRecentRecords"></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-students">
-    <div class="hero"><h2 class="hero-title"><em>لیست</em> دانش‌آموزان</h2><p class="hero-sub">هر خط یک نام کامل وارد کنید</p></div>
+  <div class="screenshots-grid">
+    <!-- Present -->
     <div class="card">
-      <div class="card-head"><h3 class="card-title"><span class="step">۱</span> افزودن دانش‌آموز</h3><span class="badge" id="studentsBadge">۰ نفر</span></div>
-      <textarea id="studentsInput" placeholder="هر خط یک نام کامل بنویسید"></textarea>
-      <div class="btn-row" style="margin-top:10px">
-        <button class="btn btn-primary" id="btnAddStudents">افزودن به لیست</button>
-        <button class="btn btn-secondary" id="btnExportStudents">📤 خروجی</button>
-        <button class="btn btn-ghost" id="btnImportStudents">📥 ورودی</button>
+      <div class="card-head">
+        <h3 class="sec-title present"><span>🟢</span> حاضرین</h3>
+        <span class="badge" id="presentShotsBadge" style="color: var(--green); border-color: var(--green-bd)">۰</span>
       </div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h3 class="card-title">لیست فعلی</h3><button class="btn btn-ghost btn-sm" id="btnClearStudents">حذف همه</button></div>
-      <div class="chips" id="chipsContainer"></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-detect">
-    <div class="hero"><h2 class="hero-title"><em>تشخیص هوشمند</em> غایبین</h2><p class="hero-sub">اسکرین‌شات لیست حاضرین واتساپ را آپلود کنید</p></div>
-    <div id="aiStatusBanner"></div>
-    <div class="card">
-      <div class="card-head"><h3 class="card-title"><span class="step">۲</span> اسکرین‌شات‌ها</h3><span class="badge" id="shotsBadge">۰ عکس</span></div>
-      <label class="dropzone" id="dropZone">
-        <input type="file" accept="image/*" multiple id="fileInput">
+      <label class="dropzone dropzone-compact" id="dropZonePresent">
+        <input type="file" accept="image/*" multiple id="fileInputPresent">
         <div class="drop-icon">+</div>
-        <div class="drop-title">برای انتخاب تصویر کلیک کنید</div>
-        <div class="drop-sub">یا تصاویر را اینجا بکشید و رها کنید</div>
+        <div class="drop-title">اسکرین‌شات حاضران</div>
       </label>
-      <div class="thumbs" id="thumbsContainer"></div>
-      <div class="help-note"><i>💡</i><span>اگر لیست طولانی است، از بخش‌های مختلف لیست اعضا اسکرین‌شات بگیرید.</span></div>
+      <div class="thumbs" id="thumbsPresent"></div>
     </div>
-    <button class="btn btn-primary btn-lg" id="btnRun" style="margin-bottom:14px"><span>✨</span><span id="btnRunLabel">تشخیص غایبین</span></button>
-    <div class="progress-block" id="progressBlock">
-      <div class="progress-head"><span id="progressText">در حال آماده‌سازی…</span><span id="progressPct">۰٪</span></div>
-      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-    </div>
-  </section>
 
-  <section class="view" id="view-absent">
-    <div class="hero"><h2 class="hero-title"><em>لیست</em> غایبین</h2><p class="hero-sub" id="absentSummary">۰ نفر غایب</p></div>
+    <!-- Absent -->
     <div class="card">
-      <div class="card-head"><h3 class="card-title">انتخاب دانش‌آموزان</h3><button class="btn btn-ghost btn-sm" id="btnSelectAll">انتخاب همه</button></div>
-      <div class="check-list" id="absentCheckList"></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h3 class="card-title">📝 مشخصات جلسه</h3></div>
-      <div class="form-group">
-        <label class="form-label">نوع کلاس</label>
-        <select id="classType"><option value="آنلاین">کلاس آنلاین</option><option value="حضوری">کلاس حضوری</option></select>
+      <div class="card-head">
+        <h3 class="sec-title absent"><span>🔴</span> غایبین</h3>
+        <span class="badge" id="absentShotsBadge" style="color: var(--red); border-color: var(--red-bd)">۰</span>
       </div>
-      <div class="form-group">
-        <label class="form-label">تاریخ شمسی</label>
-        <input type="text" id="dateFa" placeholder="۱۴۰۳/۰۵/۱۵">
-      </div>
-      <div class="form-group">
-        <label class="form-label">روز هفته</label>
-        <select id="weekdaySel">
-          <option>شنبه</option><option>یکشنبه</option><option>دوشنبه</option>
-          <option>سه‌شنبه</option><option>چهارشنبه</option><option>پنجشنبه</option><option>جمعه</option>
-        </select>
-      </div>
-    </div>
-    <div class="btn-row" style="margin-bottom:14px">
-      <button class="btn btn-secondary" id="btnSaveOnly">💾 ذخیره در سوابق</button>
-      <button class="btn btn-primary" id="btnSaveAndMsg">📨 ذخیره + پیام</button>
-    </div>
-  </section>
-
-  <section class="view" id="view-messages">
-    <div class="hero"><h2 class="hero-title"><em>پیام‌های</em> آماده</h2><p class="hero-sub">برای هر دانش‌آموز پیام را کپی و ارسال کنید</p></div>
-    <div class="btn-row" style="margin-bottom:14px">
-      <button class="btn btn-primary" id="btnCopyAllMsgs">📋 کپی همه پیام‌ها</button>
-      <button class="btn btn-secondary" id="btnBackToAbsent">← بازگشت</button>
-    </div>
-    <div id="messagesList"></div>
-  </section>
-
-  <section class="view" id="view-records">
-    <div class="hero"><h2 class="hero-title"><em>سوابق</em> غیبت</h2><p class="hero-sub">پیگیری موجه یا غیرموجه بودن غیبت‌ها</p></div>
-    <div class="filter-tabs">
-      <button class="filter-tab active" data-filter="all">همه</button>
-      <button class="filter-tab" data-filter="pending">در انتظار</button>
-      <button class="filter-tab" data-filter="justified">موجه</button>
-      <button class="filter-tab" data-filter="unjustified">غیرموجه</button>
-    </div>
-    <div class="btn-row" style="margin-bottom:14px">
-      <button class="btn btn-secondary" id="btnExportRecords">📤 خروجی CSV</button>
-      <button class="btn btn-ghost" id="btnClearRecords">🗑 پاک‌سازی</button>
-    </div>
-    <div id="recordsList"></div>
-  </section>
-</div>
-
-<nav class="bottom-nav">
-  <button class="nav-btn active" data-view="home"><span class="nav-btn-icon">🏠</span><span>خانه</span></button>
-  <button class="nav-btn" data-view="students"><span class="nav-btn-icon">👥</span><span>دانش‌آموزان</span></button>
-  <button class="nav-btn" data-view="detect"><span class="nav-btn-icon">📸</span><span>تشخیص</span></button>
-  <button class="nav-btn" data-view="records"><span class="nav-btn-icon">📋</span><span>سوابق</span></button>
-</nav>
-
-<!-- Settings Modal -->
-<div class="modal-backdrop" id="settingsBackdrop">
-  <div class="modal">
-    <div class="modal-head"><h3 class="modal-title">⚙️ تنظیمات</h3><button class="modal-x" data-close="settings">✕</button></div>
-
-    <div class="form-group"><label class="form-label">نام معلم</label><input type="text" id="setTeacher"></div>
-    <div class="form-group"><label class="form-label">نام مدرسه / کلاس</label><input type="text" id="setSchool"></div>
-
-    <div class="section-divider">
-      <h3>🤖 موتور تشخیص</h3>
-      <p>کدام سرویس برای خواندن اسکرین‌شات استفاده شود؟</p>
-      <div class="form-group">
-        <label class="form-label">موتور فعال</label>
-        <select id="setProvider">
-          <option value="auto">🔄 خودکار (اولویت: Gemini → OpenRouter → OCR محلی)</option>
-          <option value="gemini">✨ Gemini (گوگل)</option>
-          <option value="openrouter">🌐 OpenRouter</option>
-          <option value="local">⚡ OCR محلی (بدون کلید)</option>
-        </select>
-        <div class="help-note" style="margin-top:8px"><i>💡</i><span>در حالت خودکار، اولین کلیدی که وارد کرده باشید استفاده می‌شود. اگر هیچ کلیدی نباشد، OCR محلی.</span></div>
-      </div>
-    </div>
-
-    <div class="section-divider">
-      <h3>✨ کلید Gemini</h3>
-      <p>از <strong>aistudio.google.com/apikey</strong> بگیرید (رایگان).</p>
-      <div class="form-group">
-        <label class="form-label">کلید API</label>
-        <input type="password" id="setGeminiKey" placeholder="AIza...">
-      </div>
-      <div class="form-group">
-        <label class="form-label">مدل</label>
-        <select id="setGeminiModel">
-          <option value="gemini-1.5-flash">gemini-1.5-flash (پیشنهادی)</option>
-          <option value="gemini-2.0-flash-exp">gemini-2.0-flash-exp</option>
-          <option value="gemini-1.5-flash-8b">gemini-1.5-flash-8b (سریع‌تر)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="section-divider">
-      <h3>🌐 کلید OpenRouter</h3>
-      <p>از <strong>openrouter.ai/keys</strong> بگیرید (رایگان).</p>
-      <div class="form-group">
-        <label class="form-label">کلید API</label>
-        <input type="password" id="setOpenRouterKey" placeholder="sk-or-v1-...">
-      </div>
-      <div class="form-group">
-        <label class="form-label">مدل</label>
-        <select id="setOpenRouterModel">
-          <option value="google/gemma-3-27b-it:free">google/gemma-3-27b-it:free (پیشنهادی)</option>
-          <option value="google/gemma-3-12b-it:free">google/gemma-3-12b-it:free (سبک‌تر)</option>
-          <option value="meta-llama/llama-3.2-11b-vision-instruct:free">meta-llama/llama-3.2-11b-vision:free</option>
-          <option value="qwen/qwen2.5-vl-72b-instruct:free">qwen/qwen2.5-vl-72b:free</option>
-          <option value="__custom__">مدل سفارشی…</option>
-        </select>
-      </div>
-      <div class="form-group" id="customModelWrap" style="display:none">
-        <label class="form-label">شناسه مدل سفارشی</label>
-        <input type="text" id="setOpenRouterCustom" placeholder="مثلاً meta-llama/llama-4-scout:free">
-      </div>
-    </div>
-
-    <div class="btn-row" style="margin-top:16px">
-      <button class="btn btn-primary" id="btnSaveSettings">💾 ذخیره تنظیمات</button>
-    </div>
-    <div class="btn-row" style="margin-top:8px">
-      <button class="btn btn-secondary" id="btnTestProvider">🔍 تست اتصال</button>
-    </div>
-
-    <div class="section-divider">
-      <h3>🛡 پشتیبان‌گیری</h3>
-      <p>قبل از تغییر گوشی، از اطلاعات پشتیبان بگیرید.</p>
-      <div class="btn-row">
-        <button class="btn btn-secondary" id="btnBackup">💾 دانلود پشتیبان</button>
-        <button class="btn btn-ghost" id="btnRestore">↩️ بازیابی</button>
-      </div>
-    </div>
-
-    <div class="section-divider">
-      <h3>💾 وضعیت حافظه</h3>
-      <div class="storage-grid" id="storageGrid">
-        <div class="storage-item"><div class="label">localStorage</div><div class="value" id="stgLS">…</div></div>
-        <div class="storage-item"><div class="label">IndexedDB</div><div class="value" id="stgIDB">…</div></div>
-      </div>
+      <label class="dropzone dropzone-compact" id="dropZoneAbsent">
+        <input type="file" accept="image/*" multiple id="fileInputAbsent">
+        <div class="drop-icon">+</div>
+        <div class="drop-title">اسکرین‌شات غایبان</div>
+      </label>
+      <div class="thumbs" id="thumbsAbsent"></div>
     </div>
   </div>
-</div>
 
-<!-- Record edit Modal -->
-<div class="modal-backdrop" id="recordModalBackdrop">
-  <div class="modal">
-    <div class="modal-head"><h3 class="modal-title">ویرایش سابقه</h3><button class="modal-x" data-close="record">✕</button></div>
-    <div class="form-group">
-      <label class="form-label">وضعیت</label>
-      <select id="recStatus"><option value="pending">در انتظار پاسخ</option><option value="justified">موجه</option><option value="unjustified">غیرموجه</option></select>
-    </div>
-    <div class="form-group"><label class="form-label">دلیل غیبت</label><textarea id="recReason" placeholder="دلیل اعلامی از طرف ولی…"></textarea></div>
-    <div class="btn-row">
-      <button class="btn btn-primary" id="btnSaveRecord">💾 ذخیره</button>
-      <button class="btn btn-red" id="btnDeleteRecord">🗑 حذف</button>
-    </div>
+  <div class="help-note" style="margin-top:12px">
+    <i>💡</i>
+    <span>
+      کافیست یکی از دو بخش را پر کنید. اگر فقط <strong>حاضرین</strong> را بدهید، غایبین خودکار محاسبه می‌شوند. اگر فقط <strong>غایبین</strong> را بدهید، همان لیست ثبت می‌شود.
+    </span>
   </div>
-</div>
 
-<div class="toast" id="toast"></div>
+  <div class="run-buttons">
+    <button class="btn btn-primary btn-lg" id="btnRunAI">✨ تشخیص با هوش مصنوعی</button>
+    <button class="btn btn-secondary btn-lg" id="btnRunOCR">⚡ تشخیص با OCR</button>
+  </div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script>
-/* ============ STATE ============ */
+  <div class="progress-block" id="progressBlock" style="margin-top:14px">
+    <div class="progress-head"><span id="progressText">در حال آماده‌سازی…</span><span id="progressPct">۰٪</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+</section>
+```
+
+### ۳) در `<script>`، این چهار قسمت را با نسخه جدید جایگزین کنید:
+
+**۳-الف) در `const state = {...}` فیلدهای screenshots را چنین کنید:**
+
+```javascript
 const state = {
-  students: [], screenshots: [], absentList: [], messages: [], records: [],
+  students: [], 
+  screenshotsPresent: [], 
+  screenshotsAbsent: [],
+  absentList: [], messages: [], records: [],
   currentSession: null,
   settings: {
     teacher: 'یعقوب رئیسی',
     school: 'سوم ابتدایی سنجانی بمانی',
-    geminiKey: '',
-    geminiModel: 'gemini-1.5-flash',
-    openrouterKey: '',
-    openrouterModel: 'google/gemma-3-27b-it:free',
-    aiProvider: 'auto'
+    geminiKey: '', geminiModel: 'gemini-1.5-flash',
+    openrouterKey: '', openrouterModel: 'google/gemma-3-27b-it:free',
+    openrouterCustom: '', aiProvider: 'auto'
   }
 };
-const $ = id => document.getElementById(id);
-const faNum = n => String(n).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+```
 
-/* ============ IndexedDB ============ */
-const DB_NAME = 'hazeriab_db', DB_STORE = 'state';
-let dbPromise = null;
-function getDB() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((res, rej) => {
-    if (!('indexedDB' in window)) return rej(new Error('no indexeddb'));
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onerror = () => rej(req.error);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
-    };
-    req.onsuccess = () => res(req.result);
-  });
-  return dbPromise;
-}
-function idbSet(k, v) {
-  return getDB().then(db => new Promise((res, rej) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(v, k);
-    tx.oncomplete = () => res();
-    tx.onerror = () => rej(tx.error);
+**۳-ب) کل بلاک «Screenshots» را با این جایگزین کنید:**
+
+```javascript
+/* ============ Screenshots (split) ============ */
+function renderThumbs(type) {
+  const arr = type === 'present' ? state.screenshotsPresent : state.screenshotsAbsent;
+  const el = $(type === 'present' ? 'thumbsPresent' : 'thumbsAbsent');
+  const badge = $(type === 'present' ? 'presentShotsBadge' : 'absentShotsBadge');
+  el.innerHTML = arr.map((f,i) =>
+    `<div class="thumb"><img src="${URL.createObjectURL(f)}"><button class="thumb-x" data-type="${type}" data-i="${i}">✕</button></div>`
+  ).join('');
+  el.querySelectorAll('.thumb-x').forEach(b=>b.addEventListener('click',()=>{
+    const t = b.dataset.type;
+    const arr2 = t === 'present' ? state.screenshotsPresent : state.screenshotsAbsent;
+    arr2.splice(+b.dataset.i, 1);
+    renderThumbs(t);
   }));
-}
-function idbGet(k, timeout = 2000) {
-  return Promise.race([
-    getDB().then(db => new Promise((res, rej) => {
-      const tx = db.transaction(DB_STORE, 'readonly');
-      const r = tx.objectStore(DB_STORE).get(k);
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    })),
-    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeout))
-  ]);
+  badge.textContent = faNum(arr.length);
 }
 
-/* ============ SAVE / LOAD ============ */
-let saveTimer;
-function showSaved(ok = true) {
-  const el = $('saveStatus');
-  if (!el) return;
-  el.textContent = ok ? '✓ ذخیره شد' : '⚠ خطا';
-  el.className = 'save-indicator ' + (ok ? 'saved' : 'warn');
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    el.textContent = ok ? '✓ خودکار' : '⚠ خطا';
-    el.className = 'save-indicator ' + (ok ? '' : 'warn');
-  }, 1400);
-}
-function save() {
-  const data = { students: state.students, records: state.records, settings: state.settings, savedAt: Date.now() };
-  let ok = false;
-  try { localStorage.setItem('hy_data', JSON.stringify(data)); ok = true; } catch(e) { console.warn('LS failed', e); }
-  try { idbSet('main', data).catch(e => console.warn('IDB failed', e)); } catch(e) { console.warn('IDB throw', e); }
-  showSaved(ok);
-}
-async function load() {
-  try {
-    const d = await idbGet('main');
-    if (d && (Array.isArray(d.students) || d.students)) {
-      state.students = d.students || [];
-      state.records = d.records || [];
-      state.settings = { ...state.settings, ...(d.settings || {}) };
-      return;
-    }
-  } catch(e) { console.warn('IDB read failed', e); }
-  try {
-    const raw = localStorage.getItem('hy_data');
-    if (raw) {
-      const d = JSON.parse(raw);
-      state.students = d.students || [];
-      state.records = d.records || [];
-      state.settings = { ...state.settings, ...(d.settings || {}) };
-    }
-  } catch(e) { console.warn('LS read failed', e); }
-}
+function setupDropzone(type) {
+  const zoneId = type === 'present' ? 'dropZonePresent' : 'dropZoneAbsent';
+  const fileId = type === 'present' ? 'fileInputPresent' : 'fileInputAbsent';
+  const zone = $(zoneId);
+  const input = $(fileId);
 
-/* ============ Utilities ============ */
-function toast(msg, type = '') {
-  const el = $('toast');
-  el.textContent = msg;
-  el.className = 'toast show ' + type;
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 2800);
-}
-async function copyText(txt) {
-  try { await navigator.clipboard.writeText(txt); return true; }
-  catch(e) {
-    const ta = document.createElement('textarea');
-    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch(_) {}
-    ta.remove(); return ok;
-  }
-}
-function todayJalali() {
-  try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
-  catch(e){ return new Date().toISOString().slice(0,10); }
-}
-function todayWeekday() {
-  try { return new Intl.DateTimeFormat('fa-IR',{weekday:'long'}).format(new Date()); }
-  catch(e){ return 'شنبه'; }
-}
-function fileToBase64(f) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result.split(',')[1]);
-    r.onerror = rej;
-    r.readAsDataURL(f);
+  input.addEventListener('change', e => {
+    const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+    if (type === 'present') state.screenshotsPresent.push(...files);
+    else state.screenshotsAbsent.push(...files);
+    renderThumbs(type);
+    input.value = '';
   });
-}
-function normalize(s) {
-  return (s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[أإآ]/g,'ا')
-    .replace(/ؤ/g,'و').replace(/ئ/g,'ی').replace(/ة/g,'ه').replace(/[ًٌٍَُِّْـ]/g,'')
-    .replace(/\u200c/g,' ').replace(/[^\u0600-\u06FF\sA-Za-z0-9]/g,' ')
-    .replace(/\s+/g,' ').trim().toLowerCase();
-}
-function levenshtein(a, b) {
-  const m=a.length, n=b.length;
-  if(!m) return n; if(!n) return m;
-  const dp=Array(n+1).fill(0).map((_,i)=>i);
-  for(let i=1;i<=m;i++){let p=dp[0];dp[0]=i;
-    for(let j=1;j<=n;j++){const t=dp[j];dp[j]=Math.min(dp[j]+1,dp[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}
-  return dp[n];
-}
-function similarity(a,b){ if(!a||!b) return 0; return 1 - levenshtein(a,b)/Math.max(a.length,b.length); }
-function matchNames(roster, txt) {
-  const norm = normalize(txt);
-  const lines = txt.split(/\n+/).map(normalize).filter(l=>l.length>=2);
-  const tokens = norm.split(/\s+/).filter(t=>t.length>=2);
-  return roster.map(name => {
-    const s = normalize(name);
-    if (!s) return {name, present:false, score:0};
-    if (norm.includes(s)) return {name, present:true, score:1};
-    let best = 0;
-    for (const line of lines) {
-      let sim = similarity(s, line);
-      if (line.includes(s) || (s.includes(line) && line.length>=3)) sim = Math.max(sim,0.92);
-      if (s.split(' ').length>1 && s.split(' ').every(w=>line.includes(w))) sim = Math.max(sim,0.88);
-      if (sim>best) best = sim;
-    }
-    for (const t of tokens) { const sim = similarity(s,t); if (sim>best) best=sim; }
-    const parts = s.split(' ');
-    if (parts.length>1 && tokens.includes(parts[0])) {
-      const rest = parts.slice(1).join(' ');
-      let rb = 0;
-      for (const t of tokens) { const sim = similarity(rest,t); if (sim>rb) rb=sim; }
-      if (rb>=0.6) best = Math.max(best,0.78); else best = Math.max(best,0.58);
-    }
-    return {name, present: best>=0.72, score: best};
-  });
-}
 
-/* ============ Provider resolution ============ */
-function getActiveProvider() {
-  const p = state.settings.aiProvider || 'auto';
-  if (p === 'local') return { id: 'local', ok: true };
-  if (p === 'gemini') return state.settings.geminiKey
-    ? { id: 'gemini', ok: true }
-    : { id: 'gemini', ok: false, reason: 'کلید Gemini وارد نشده' };
-  if (p === 'openrouter') return state.settings.openrouterKey
-    ? { id: 'openrouter', ok: true }
-    : { id: 'openrouter', ok: false, reason: 'کلید OpenRouter وارد نشده' };
-  // auto
-  if (state.settings.geminiKey) return { id: 'gemini', ok: true };
-  if (state.settings.openrouterKey) return { id: 'openrouter', ok: true };
-  return { id: 'local', ok: true };
-}
-
-/* ============ Navigation ============ */
-function goto(view) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  const el = $('view-' + view);
-  if (el) el.classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  window.scrollTo({top: 0, behavior: 'smooth'});
-}
-document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => goto(b.dataset.view)));
-document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
-  const t = b.dataset.goto;
-  if (t === 'settings') openSettings(); else goto(t);
-}));
-
-/* ============ Students ============ */
-function renderStudents() {
-  const c = $('chipsContainer');
-  c.innerHTML = state.students.map((n,i)=>`<div class="chip"><span>${esc(n)}</span><button class="chip-x" data-i="${i}">✕</button></div>`).join('');
-  c.querySelectorAll('.chip-x').forEach(b=>b.addEventListener('click',()=>{
-    state.students.splice(+b.dataset.i,1); save(); renderStudents(); updateStats();
+  ['dragenter','dragover'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); zone.classList.add('drag');
   }));
-  $('studentsBadge').textContent = `${faNum(state.students.length)} نفر`;
-  updateStats();
-}
-$('btnAddStudents').addEventListener('click', () => {
-  const items = $('studentsInput').value.split(/\n|,|،/).map(s=>s.trim()).filter(Boolean);
-  if (!items.length) return toast('چیزی برای افزودن نیست', 'error');
-  let added = 0;
-  items.forEach(name => {
-    const norm = normalize(name);
-    if (norm && !state.students.some(s=>normalize(s)===norm)) { state.students.push(name); added++; }
-  });
-  $('studentsInput').value = '';
-  save(); renderStudents();
-  toast(`${faNum(added)} نام اضافه شد`, 'success');
-});
-$('btnClearStudents').addEventListener('click', () => {
-  if (!state.students.length) return;
-  if (!confirm('همه دانش‌آموزان حذف شوند؟')) return;
-  state.students = []; save(); renderStudents();
-});
-$('btnExportStudents').addEventListener('click', () => {
-  if (!state.students.length) return toast('لیست خالی است', 'error');
-  const blob = new Blob([state.students.join('\n')], {type:'text/plain;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `students-${todayJalali().replace(/\//g,'-')}.txt`;
-  a.click();
-  toast('خروجی گرفته شد', 'success');
-});
-$('btnImportStudents').addEventListener('click', () => {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = '.txt,.csv';
-  inp.onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    const txt = await f.text();
-    const items = txt.split(/\n|,|،/).map(s=>s.trim()).filter(Boolean);
-    let added = 0;
-    items.forEach(name => {
-      const norm = normalize(name);
-      if (norm && !state.students.some(s=>normalize(s)===norm)) { state.students.push(name); added++; }
-    });
-    save(); renderStudents();
-    toast(`${faNum(added)} نام اضافه شد`, 'success');
-  };
-  inp.click();
-});
-
-/* ============ Screenshots ============ */
-function renderThumbs() {
-  const c = $('thumbsContainer');
-  c.innerHTML = state.screenshots.map((f,i)=>`<div class="thumb"><img src="${URL.createObjectURL(f)}"><button class="thumb-x" data-i="${i}">✕</button></div>`).join('');
-  c.querySelectorAll('.thumb-x').forEach(b=>b.addEventListener('click',()=>{
-    state.screenshots.splice(+b.dataset.i,1); renderThumbs();
+  ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); zone.classList.remove('drag');
   }));
-  $('shotsBadge').textContent = `${faNum(state.screenshots.length)} عکس`;
+  zone.addEventListener('drop', e => {
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+    if (type === 'present') state.screenshotsPresent.push(...files);
+    else state.screenshotsAbsent.push(...files);
+    renderThumbs(type);
+  });
 }
-$('fileInput').addEventListener('change', e => {
-  const files = Array.from(e.target.files).filter(f=>f.type.startsWith('image/'));
-  state.screenshots.push(...files); renderThumbs(); e.target.value = '';
-});
-const dz = $('dropZone');
-['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag');}));
-['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag');}));
-dz.addEventListener('drop', e => {
-  const files = Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/'));
-  state.screenshots.push(...files); renderThumbs();
-});
+setupDropzone('present');
+setupDropzone('absent');
 
+function renderBothThumbs() {
+  renderThumbs('present');
+  renderThumbs('absent');
+}
+```
+
+**۳-ج) کل بلاک «Detection» (شامل `detectWithGemini`, `detectWithOpenRouter`, `detectWithLocal`, و `$('btnRun')` handler) را با این جایگزین کنید:**
+
+```javascript
 /* ============ Detection ============ */
 function setProgress(pct, text) {
   $('progressFill').style.width = pct + '%';
   $('progressPct').textContent = faNum(pct) + '٪';
   if (text) $('progressText').textContent = text;
 }
+
 const VISION_PROMPT = 'این تصویر اسکرین‌شات لیست اعضای یک گروه واتساپ است. تمام اسم افراد را استخراج کن، هر نام در یک خط جداگانه. فقط اسم اشخاص را برگردان، بدون شماره، ایموجی، یا متن اضافی.';
 
-async function detectWithGemini(files, apiKey, model) {
+async function detectWithGemini(files, apiKey, model, label) {
   const all = [];
   for (let i = 0; i < files.length; i++) {
-    setProgress(10 + Math.round(i/files.length*60), `✨ Gemini · تحلیل تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
+    setProgress(10 + Math.round(i/files.length*60), `✨ Gemini · ${label} · تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
     const b64 = await fileToBase64(files[i]);
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST',
@@ -772,10 +211,7 @@ async function detectWithGemini(files, apiKey, model) {
         { inline_data: { mime_type: files[i].type || 'image/jpeg', data: b64 } }
       ]}]})
     });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Gemini ${res.status}: ${err.slice(0,120)}`);
-    }
+    if (!res.ok) { const err = await res.text(); throw new Error(`Gemini ${res.status}: ${err.slice(0,120)}`); }
     const data = await res.json();
     const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     txt.split(/\n+/).forEach(l => {
@@ -786,10 +222,10 @@ async function detectWithGemini(files, apiKey, model) {
   return all.join('\n');
 }
 
-async function detectWithOpenRouter(files, apiKey, model) {
+async function detectWithOpenRouter(files, apiKey, model, label) {
   const all = [];
   for (let i = 0; i < files.length; i++) {
-    setProgress(10 + Math.round(i/files.length*60), `🌐 OpenRouter · تحلیل تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
+    setProgress(10 + Math.round(i/files.length*60), `🌐 OpenRouter · ${label} · تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
     const b64 = await fileToBase64(files[i]);
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -809,10 +245,7 @@ async function detectWithOpenRouter(files, apiKey, model) {
         }]
       })
     });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`OpenRouter ${res.status}: ${err.slice(0,120)}`);
-    }
+    if (!res.ok) { const err = await res.text(); throw new Error(`OpenRouter ${res.status}: ${err.slice(0,120)}`); }
     const data = await res.json();
     const txt = data?.choices?.[0]?.message?.content || '';
     txt.split(/\n+/).forEach(l => {
@@ -823,18 +256,18 @@ async function detectWithOpenRouter(files, apiKey, model) {
   return all.join('\n');
 }
 
-async function detectWithLocal(files) {
+async function detectWithLocal(files, label) {
   const w = await Tesseract.createWorker('fas', 1, {
     logger: m => {
       if (m.status === 'recognizing text') {
         const p = Math.round((m.progress||0)*100);
-        setProgress(Math.min(95, 10+p), '⚡ OCR محلی · خواندن تصویر…');
+        setProgress(Math.min(95, 10+p), `⚡ OCR محلی · ${label} · خواندن تصویر…`);
       }
     }
   });
   let all = '';
   for (let i = 0; i < files.length; i++) {
-    setProgress(10+Math.round(i/files.length*60), `⚡ OCR محلی · تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
+    setProgress(10+Math.round(i/files.length*60), `⚡ OCR محلی · ${label} · تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
     const r = await w.recognize(files[i]);
     all += '\n' + r.data.text;
   }
@@ -842,487 +275,160 @@ async function detectWithLocal(files) {
   return all;
 }
 
-async function runDetection(files) {
-  const prov = getActiveProvider();
-  if (!prov.ok) throw new Error(prov.reason + ' — از تنظیمات اضافه کنید یا حالت را به «OCR محلی» تغییر دهید');
-  if (prov.id === 'gemini') return detectWithGemini(files, state.settings.geminiKey, state.settings.geminiModel || 'gemini-1.5-flash');
-  if (prov.id === 'openrouter') {
-    const model = state.settings.openrouterModel === '__custom__'
-      ? (state.settings.openrouterCustom || '').trim()
-      : state.settings.openrouterModel;
-    if (!model) throw new Error('شناسه مدل OpenRouter خالی است');
-    return detectWithOpenRouter(files, state.settings.openrouterKey, model);
-  }
-  return detectWithLocal(files);
-}
+async function runDetectionWithEngine(mode) {
+  const hasPresent = state.screenshotsPresent.length > 0;
+  const hasAbsent  = state.screenshotsAbsent.length > 0;
 
-$('btnRun').addEventListener('click', async () => {
-  if (!state.students.length) return toast('اول لیست دانش‌آموزان را وارد کنید', 'error');
-  if (!state.screenshots.length) return toast('حداقل یک اسکرین‌شات اضافه کنید', 'error');
-  const btn = $('btnRun'); btn.disabled = true;
+  if (!hasPresent && !hasAbsent) {
+    toast('حداقل یک اسکرین‌شات در یکی از دو بخش آپلود کنید', 'error');
+    return;
+  }
+  if (!state.students.length) {
+    toast('اول لیست دانش‌آموزان را وارد کنید', 'error');
+    return;
+  }
+
+  // Determine which engine to use
+  let engineKind; // 'gemini' | 'openrouter' | 'local'
+  if (mode === 'ocr') {
+    engineKind = 'local';
+  } else {
+    if (state.settings.geminiKey) engineKind = 'gemini';
+    else if (state.settings.openrouterKey) engineKind = 'openrouter';
+    else {
+      toast('کلید هوش مصنوعی ندارید. از تنظیمات ⚙️ اضافه کنید یا دکمه «تشخیص با OCR» را بزنید', 'error');
+      return;
+    }
+  }
+
+  const btnAI = $('btnRunAI');
+  const btnOCR = $('btnRunOCR');
+  btnAI.disabled = true; btnOCR.disabled = true;
   $('progressBlock').classList.add('active');
   setProgress(5, 'در حال آماده‌سازی…');
+
+  const extract = async (files, label) => {
+    if (!files.length) return '';
+    if (engineKind === 'gemini') return detectWithGemini(files, state.settings.geminiKey, state.settings.geminiModel || 'gemini-1.5-flash', label);
+    if (engineKind === 'openrouter') {
+      const model = state.settings.openrouterModel === '__custom__'
+        ? (state.settings.openrouterCustom || '').trim()
+        : state.settings.openrouterModel;
+      if (!model) throw new Error('شناسه مدل OpenRouter خالی است');
+      return detectWithOpenRouter(files, state.settings.openrouterKey, model, label);
+    }
+    return detectWithLocal(files, label);
+  };
+
   try {
-    const txt = await runDetection(state.screenshots);
-    setProgress(92, 'مقایسه با لیست…');
-    const results = matchNames(state.students, txt);
-    const absent = results.filter(r => !r.present);
-    state.absentList = absent.map(r => ({name: r.name, selected: true}));
+    let presentText = '', absentText = '';
+
+    if (hasPresent) {
+      setProgress(10, 'استخراج اسامی حاضرین…');
+      presentText = await extract(state.screenshotsPresent, 'حاضرین');
+    }
+    if (hasAbsent) {
+      setProgress(50, 'استخراج اسامی غایبین…');
+      absentText = await extract(state.screenshotsAbsent, 'غایبین');
+    }
+
+    setProgress(92, 'مقایسه با لیست کلاس…');
+
+    const roster = state.students.map(name => ({ name, norm: normalize(name) }));
+    const presentDetected = presentText ? matchNames(state.students, presentText).filter(r => r.present) : [];
+    const absentDetected  = absentText  ? matchNames(state.students, absentText ).filter(r => r.present) : [];
+
+    let finalAbsentNames = [];
+
+    if (hasPresent && hasAbsent) {
+      // Trust explicit absent list, but exclude anyone also detected as present
+      const presentSet = new Set(presentDetected.map(r => normalize(r.name)));
+      finalAbsentNames = absentDetected
+        .filter(r => !presentSet.has(normalize(r.name)))
+        .map(r => r.name);
+    } else if (hasPresent) {
+      // Absent = roster − detected present
+      const presentSet = new Set(presentDetected.map(r => normalize(r.name)));
+      finalAbsentNames = state.students.filter(name => !presentSet.has(normalize(name)));
+    } else {
+      // Only absent screenshots provided
+      finalAbsentNames = absentDetected.map(r => r.name);
+    }
+
+    state.absentList = finalAbsentNames.map(name => ({ name, selected: true }));
     state.currentSession = { classType: 'آنلاین', dateFa: todayJalali(), weekday: todayWeekday() };
+
     setProgress(100, 'انجام شد ✓');
     setTimeout(() => $('progressBlock').classList.remove('active'), 900);
-    if (!absent.length) { toast('همه حاضر بودند 🎉', 'success'); return; }
-    renderAbsentView(); goto('absent');
-    toast(`${faNum(absent.length)} غایب تشخیص داده شد`, 'success');
+
+    if (!finalAbsentNames.length) {
+      toast('همه حاضر بودند 🎉', 'success');
+      return;
+    }
+
+    renderAbsentView();
+    goto('absent');
+    toast(`${faNum(finalAbsentNames.length)} غایب تشخیص داده شد`, 'success');
+
   } catch (err) {
     console.error(err);
     toast('خطا: ' + (err.message||err), 'error');
     setProgress(0, 'خطا');
     setTimeout(() => $('progressBlock').classList.remove('active'), 2500);
-  } finally { btn.disabled = false; }
-});
-
-/* ============ Absent ============ */
-function renderAbsentView() {
-  const list = $('absentCheckList');
-  if (!state.absentList.length) {
-    list.innerHTML = '<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">همه حاضر بودند</div></div>';
-    return;
-  }
-  const sel = state.absentList.filter(a=>a.selected).length;
-  $('absentSummary').textContent = `${faNum(state.absentList.length)} نفر غایب · ${faNum(sel)} انتخاب‌شده`;
-  list.innerHTML = state.absentList.map((a,i)=>`<div class="check-item ${a.selected?'checked':''}" data-i="${i}"><div class="check-box">✓</div><div class="check-name">${esc(a.name)}</div></div>`).join('');
-  list.querySelectorAll('.check-item').forEach(el=>el.addEventListener('click',()=>{
-    const i = +el.dataset.i;
-    state.absentList[i].selected = !state.absentList[i].selected;
-    renderAbsentView();
-  }));
-  if (state.currentSession) {
-    $('classType').value = state.currentSession.classType;
-    $('dateFa').value = state.currentSession.dateFa;
-    $('weekdaySel').value = state.currentSession.weekday;
-  }
-}
-$('btnSelectAll').addEventListener('click', () => {
-  const all = state.absentList.every(a=>a.selected);
-  state.absentList.forEach(a => a.selected = !all);
-  renderAbsentView();
-});
-function readSessionMeta() {
-  return { classType: $('classType').value, dateFa: $('dateFa').value.trim(), weekday: $('weekdaySel').value };
-}
-function buildMessage() {
-  return `با سلام و عرض ادب
-
-شما در کلاس ${state.currentSession.classType} روز ${state.currentSession.weekday} مورخه ${state.currentSession.dateFa} حضور نداشته‌اید. لطفاً دلیل آن را بیان نمایید.
-
-با تشکر
-${state.settings.teacher}
-${state.settings.school}`;
-}
-function createRecordsFromSelected() {
-  const meta = readSessionMeta();
-  state.currentSession = meta;
-  const sel = state.absentList.filter(a=>a.selected);
-  const now = Date.now();
-  const recs = sel.map((a,i)=>({
-    id: 'rec_'+now+'_'+i,
-    studentName: a.name,
-    classType: meta.classType,
-    dateFa: meta.dateFa,
-    weekday: meta.weekday,
-    status: 'pending',
-    reason: '',
-    createdAt: now
-  }));
-  state.records.unshift(...recs);
-  save();
-  return recs;
-}
-$('btnSaveOnly').addEventListener('click', () => {
-  const sel = state.absentList.filter(a=>a.selected);
-  if (!sel.length) return toast('هیچ دانش‌آموزی انتخاب نشده', 'error');
-  createRecordsFromSelected();
-  toast(`${faNum(sel.length)} سابقه ذخیره شد`, 'success');
-  updateStats(); renderRecords();
-  setTimeout(() => goto('records'), 500);
-});
-$('btnSaveAndMsg').addEventListener('click', () => {
-  const sel = state.absentList.filter(a=>a.selected);
-  if (!sel.length) return toast('هیچ دانش‌آموزی انتخاب نشده', 'error');
-  state.currentSession = readSessionMeta();
-  createRecordsFromSelected();
-  state.messages = sel.map(a=>({ name: a.name, text: buildMessage() }));
-  renderMessages(); updateStats(); renderRecords();
-  goto('messages');
-  toast(`${faNum(sel.length)} پیام آماده شد`, 'success');
-});
-
-/* ============ Messages ============ */
-function renderMessages() {
-  const el = $('messagesList');
-  if (!state.messages.length) {
-    el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><div class="empty-title">پیامی آماده نشده</div></div>';
-    return;
-  }
-  el.innerHTML = state.messages.map((m,i)=>`
-    <div class="msg-card">
-      <div class="msg-name"><span>${esc(m.name)}</span><button class="btn btn-secondary btn-sm" data-msg-i="${i}">📋 کپی</button></div>
-      <div class="msg-body">${esc(m.text)}</div>
-    </div>
-  `).join('');
-  el.querySelectorAll('[data-msg-i]').forEach(b=>b.addEventListener('click', async()=>{
-    const ok = await copyText(state.messages[+b.dataset.msgI].text);
-    toast(ok ? 'پیام کپی شد' : 'کپی ناموفق', ok ? 'success':'error');
-  }));
-}
-$('btnCopyAllMsgs').addEventListener('click', async () => {
-  if (!state.messages.length) return;
-  const txt = state.messages.map(m=>`— ${m.name} —\n${m.text}`).join('\n\n');
-  const ok = await copyText(txt);
-  toast(ok ? 'همه پیام‌ها کپی شد' : 'کپی ناموفق', ok ? 'success':'error');
-});
-$('btnBackToAbsent').addEventListener('click', () => goto('absent'));
-
-/* ============ Records ============ */
-let currentFilter = 'all', editingRecordId = null;
-function renderRecords() {
-  const el = $('recordsList');
-  const filtered = state.records.filter(r => currentFilter==='all' ? true : r.status===currentFilter);
-  if (!filtered.length) {
-    el.innerHTML = `<div class="empty"><div class="empty-icon">📭</div><div class="empty-title">سابقه‌ای موجود نیست</div></div>`;
-    return;
-  }
-  el.innerHTML = filtered.map(r => {
-    const lbl = r.status==='justified'?'موجه':r.status==='unjustified'?'غیرموجه':'در انتظار';
-    const cls = r.status==='justified'?'status-justified':r.status==='unjustified'?'status-unjustified':'status-pending';
-    return `<div class="record">
-      <div class="record-head">
-        <div style="flex:1;min-width:0">
-          <div class="record-name">${esc(r.studentName)}</div>
-          <div class="record-meta">
-            <span>📅 ${esc(r.dateFa)}</span>
-            <span>📆 ${esc(r.weekday)}</span>
-            <span>🎓 ${esc(r.classType)}</span>
-          </div>
-        </div>
-        <button class="status-badge ${cls}" data-status-toggle="${r.id}">${lbl}</button>
-      </div>
-      ${r.reason ? `<div style="font-size:12px;color:var(--text-3);margin-top:6px">📝 ${esc(r.reason)}</div>` : ''}
-    </div>`;
-  }).join('');
-  el.querySelectorAll('[data-status-toggle]').forEach(b=>b.addEventListener('click',()=>openRecordEdit(b.dataset.statusToggle)));
-}
-function openRecordEdit(id) {
-  const rec = state.records.find(r=>r.id===id);
-  if (!rec) return;
-  editingRecordId = id;
-  $('recStatus').value = rec.status;
-  $('recReason').value = rec.reason || '';
-  $('recordModalBackdrop').classList.add('open');
-}
-$('btnSaveRecord').addEventListener('click', () => {
-  const rec = state.records.find(r=>r.id===editingRecordId);
-  if (!rec) return;
-  rec.status = $('recStatus').value;
-  rec.reason = $('recReason').value.trim();
-  save(); renderRecords(); updateStats();
-  $('recordModalBackdrop').classList.remove('open');
-  toast('سابقه به‌روز شد', 'success');
-});
-$('btnDeleteRecord').addEventListener('click', () => {
-  if (!editingRecordId) return;
-  if (!confirm('این سابقه حذف شود؟')) return;
-  state.records = state.records.filter(r=>r.id!==editingRecordId);
-  save(); renderRecords(); updateStats();
-  $('recordModalBackdrop').classList.remove('open');
-  toast('سابقه حذف شد', 'success');
-});
-document.querySelectorAll('.filter-tab').forEach(t=>t.addEventListener('click',()=>{
-  document.querySelectorAll('.filter-tab').forEach(x=>x.classList.remove('active'));
-  t.classList.add('active'); currentFilter = t.dataset.filter; renderRecords();
-}));
-$('btnExportRecords').addEventListener('click', () => {
-  if (!state.records.length) return toast('سابقه‌ای وجود ندارد', 'error');
-  const rows = [['نام دانش‌آموز','تاریخ','روز','نوع کلاس','وضعیت','دلیل']];
-  state.records.forEach(r => {
-    const s = r.status==='justified'?'موجه':r.status==='unjustified'?'غیرموجه':'در انتظار';
-    rows.push([r.studentName, r.dateFa, r.weekday, r.classType, s, r.reason||'']);
-  });
-  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `records-${todayJalali().replace(/\//g,'-')}.csv`;
-  a.click();
-  toast('خروجی CSV آماده شد', 'success');
-});
-$('btnClearRecords').addEventListener('click', () => {
-  if (!state.records.length) return;
-  if (!confirm('همه سوابق حذف شوند؟')) return;
-  state.records = []; save(); renderRecords(); updateStats();
-  toast('سوابق پاک شد', 'success');
-});
-
-/* ============ Settings ============ */
-function toggleCustomModel() {
-  const val = $('setOpenRouterModel').value;
-  $('customModelWrap').style.display = val === '__custom__' ? 'block' : 'none';
-}
-$('setOpenRouterModel').addEventListener('change', toggleCustomModel);
-
-function openSettings() {
-  $('setTeacher').value = state.settings.teacher;
-  $('setSchool').value = state.settings.school;
-  $('setGeminiKey').value = state.settings.geminiKey || '';
-  $('setGeminiModel').value = state.settings.geminiModel || 'gemini-1.5-flash';
-  $('setOpenRouterKey').value = state.settings.openrouterKey || '';
-  const modelVal = state.settings.openrouterModel || 'google/gemma-3-27b-it:free';
-  const sel = $('setOpenRouterModel');
-  let found = false;
-  for (let i=0; i<sel.options.length; i++) {
-    if (sel.options[i].value === modelVal) { sel.selectedIndex = i; found = true; break; }
-  }
-  if (!found) { sel.value = '__custom__'; $('setOpenRouterCustom').value = modelVal; }
-  toggleCustomModel();
-  $('setProvider').value = state.settings.aiProvider || 'auto';
-  checkStorage().then(r => {
-    $('stgLS').textContent = r.localStorage === 'ok' ? '✓ سالم' : '✕ مشکل دارد';
-    $('stgLS').className = 'value ' + r.localStorage;
-    $('stgIDB').textContent = r.indexedDB === 'ok' ? '✓ سالم' : '✕ مشکل دارد';
-    $('stgIDB').className = 'value ' + r.indexedDB;
-  });
-  $('settingsBackdrop').classList.add('open');
-}
-$('btnSettings').addEventListener('click', openSettings);
-$('btnSaveSettings').addEventListener('click', () => {
-  state.settings.teacher = $('setTeacher').value.trim() || 'معلم';
-  state.settings.school = $('setSchool').value.trim() || '';
-  state.settings.geminiKey = $('setGeminiKey').value.trim();
-  state.settings.geminiModel = $('setGeminiModel').value;
-  state.settings.openrouterKey = $('setOpenRouterKey').value.trim();
-  state.settings.openrouterModel = $('setOpenRouterModel').value === '__custom__'
-    ? $('setOpenRouterCustom').value.trim()
-    : $('setOpenRouterModel').value;
-  state.settings.aiProvider = $('setProvider').value;
-  save();
-  $('headerSub').textContent = state.settings.school || '—';
-  $('settingsBackdrop').classList.remove('open');
-  updateAiBanner();
-  toast('تنظیمات ذخیره شد', 'success');
-});
-
-$('btnTestProvider').addEventListener('click', async () => {
-  // Save first to reflect current values
-  state.settings.geminiKey = $('setGeminiKey').value.trim();
-  state.settings.geminiModel = $('setGeminiModel').value;
-  state.settings.openrouterKey = $('setOpenRouterKey').value.trim();
-  state.settings.openrouterModel = $('setOpenRouterModel').value === '__custom__'
-    ? $('setOpenRouterCustom').value.trim()
-    : $('setOpenRouterModel').value;
-  state.settings.aiProvider = $('setProvider').value;
-  
-  const prov = getActiveProvider();
-  const btn = $('btnTestProvider');
-  btn.disabled = true;
-  btn.textContent = '⏳ در حال تست…';
-  try {
-    if (!prov.ok) throw new Error(prov.reason);
-    if (prov.id === 'local') { toast('OCR محلی آماده است (بدون نیاز به تست)', 'success'); return; }
-    
-    // Small 1x1 white PNG base64 for testing
-    const testB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
-    
-    if (prov.id === 'gemini') {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.geminiModel)}:generateContent?key=${encodeURIComponent(state.settings.geminiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [
-          { text: 'reply with OK' },
-          { inline_data: { mime_type: 'image/png', data: testB64 } }
-        ]}]})
-      });
-      if (!res.ok) { const e = await res.text(); throw new Error(`Gemini ${res.status}: ${e.slice(0,100)}`); }
-      toast('✓ کلید Gemini معتبر است', 'success');
-    } else if (prov.id === 'openrouter') {
-      const model = state.settings.openrouterModel;
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${state.settings.openrouterKey}`,
-          'Content-Type': 'application/json',
-          'X-Title': 'Hazeriab'
-        },
-        body: JSON.stringify({
-          model: model,
-          max_tokens: 10,
-          messages: [{ role: 'user', content: [
-            { type: 'text', text: 'reply OK' },
-            { type: 'image_url', image_url: { url: `data:image/png;base64,${testB64}` } }
-          ]}]
-        })
-      });
-      if (!res.ok) { const e = await res.text(); throw new Error(`OpenRouter ${res.status}: ${e.slice(0,100)}`); }
-      toast('✓ کلید OpenRouter معتبر است', 'success');
-    }
-  } catch(err) {
-    console.error(err);
-    toast('تست ناموفق: ' + (err.message||err), 'error');
   } finally {
-    btn.disabled = false;
-    btn.textContent = '🔍 تست اتصال';
-  }
-});
-
-document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{
-  if (b.dataset.close==='settings') $('settingsBackdrop').classList.remove('open');
-  if (b.dataset.close==='record') $('recordModalBackdrop').classList.remove('open');
-}));
-['settingsBackdrop','recordModalBackdrop'].forEach(id=>{
-  const el = $(id);
-  el.addEventListener('click', e => { if (e.target===el) el.classList.remove('open'); });
-});
-
-/* Backup / Restore */
-$('btnBackup').addEventListener('click', () => {
-  const data = { students: state.students, records: state.records, settings: state.settings, exportedAt: new Date().toISOString(), version: 6 };
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `hazeriab-backup-${todayJalali().replace(/\//g,'-')}.json`;
-  a.click();
-  toast('فایل پشتیبان دانلود شد', 'success');
-});
-$('btnRestore').addEventListener('click', () => {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = '.json,application/json';
-  inp.onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-      const txt = await f.text();
-      const data = JSON.parse(txt);
-      if (!Array.isArray(data.students) && !Array.isArray(data.records)) throw new Error('invalid');
-      if (!confirm('اطلاعات فعلی با فایل پشتیبان جایگزین شود؟')) return;
-      state.students = data.students || [];
-      state.records = data.records || [];
-      state.settings = { ...state.settings, ...(data.settings || {}) };
-      save(); renderStudents(); renderRecords(); renderHomeRecent(); updateStats();
-      $('settingsBackdrop').classList.remove('open');
-      toast('بازیابی موفق بود', 'success');
-    } catch(err) { toast('فایل معتبر نیست', 'error'); }
-  };
-  inp.click();
-});
-
-async function checkStorage() {
-  let ls = 'fail', idb = 'fail';
-  try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); ls = 'ok'; } catch(e) {}
-  try { await idbSet('__t','1'); const r = await idbGet('__t'); if (r === '1') idb = 'ok'; } catch(e) {}
-  return { localStorage: ls, indexedDB: idb };
-}
-
-/* ============ Stats / Banner ============ */
-function updateStats() {
-  const total = state.students.length;
-  const today = todayJalali();
-  const todayRecs = state.records.filter(r=>r.dateFa===today);
-  const pending = state.records.filter(r=>r.status==='pending').length;
-  $('stTotal').textContent = faNum(total);
-  $('stPresent').textContent = faNum(Math.max(0, total - todayRecs.length));
-  $('stAbsent').textContent = faNum(todayRecs.length);
-  $('stPending').textContent = faNum(pending);
-  renderHomeRecent();
-}
-function renderHomeRecent() {
-  const el = $('homeRecentRecords');
-  if (!state.records.length) {
-    el.innerHTML = '<div class="empty" style="padding:20px"><div style="font-size:24px;opacity:.5;margin-bottom:6px">📭</div>هنوز سابقه‌ای ثبت نشده است</div>';
-    return;
-  }
-  const recent = state.records.slice(0,5);
-  el.innerHTML = recent.map(r => {
-    const l = r.status==='justified'?'موجه':r.status==='unjustified'?'غیرموجه':'در انتظار';
-    const c = r.status==='justified'?'status-justified':r.status==='unjustified'?'status-unjustified':'status-pending';
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-2);gap:8px">
-      <div style="min-width:0"><div style="font-weight:700;font-size:13px">${esc(r.studentName)}</div>
-      <div style="font-size:11px;color:var(--text-3)">${esc(r.weekday)} · ${esc(r.dateFa)}</div></div>
-      <span class="status-badge ${c}" style="font-size:10px">${l}</span>
-    </div>`;
-  }).join('') + '<button class="btn btn-ghost btn-sm" style="margin-top:10px;width:100%" id="btnSeeAllRecords">مشاهده همه سوابق</button>';
-  const b = $('btnSeeAllRecords');
-  if (b) b.addEventListener('click', () => goto('records'));
-}
-
-function updateAiBanner() {
-  const el = $('aiStatusBanner');
-  const prov = getActiveProvider();
-  const provLabel = { gemini: '✨ Gemini', openrouter: '🌐 OpenRouter', local: '⚡ OCR محلی' }[prov.id] || prov.id;
-  const provHint = {
-    gemini: 'گوگل — بهترین دقت',
-    openrouter: 'چند مدل رایگان',
-    local: 'بدون نیاز به کلید'
-  }[prov.id] || '';
-
-  // Update button label
-  $('btnRunLabel').textContent = `تشخیص با ${provLabel}`;
-
-  if (!prov.ok) {
-    el.innerHTML = `<div class="info-banner red"><div class="info-banner-icon">⚠</div><div class="info-banner-body"><strong>${prov.reason}</strong><p>برای رفع مشکل، از تنظیمات ⚙️ کلید اضافه کنید یا موتور را به «OCR محلی» تغییر دهید.</p></div></div>`;
-  } else if (prov.id === 'local') {
-    el.innerHTML = `<div class="info-banner yellow"><div class="info-banner-icon">⚡</div><div class="info-banner-body"><strong>در حال استفاده از OCR محلی</strong><p>سریع و بدون کلید، ولی دقت متوسط. برای دقت بالاتر از تنظیمات یک کلید Gemini یا OpenRouter وارد کنید.</p></div></div>`;
-  } else {
-    el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">✨</div><div class="info-banner-body"><strong>${provLabel} فعال است</strong><p>${provHint}. برای بهترین نتیجه، اسکرین‌شات واضح آپلود کنید.</p></div></div>`;
+    btnAI.disabled = false; btnOCR.disabled = false;
   }
 }
 
-/* ============ Boot ============ */
-async function boot() {
-  await load();
-  state.currentSession = { classType: 'آنلاین', dateFa: todayJalali(), weekday: todayWeekday() };
-  $('dateFa').value = state.currentSession.dateFa;
-  $('weekdaySel').value = state.currentSession.weekday;
-  $('headerSub').textContent = state.settings.school || 'سنجانی بمانی';
-  renderStudents(); renderThumbs(); renderRecords();
-  renderHomeRecent(); updateStats(); updateAiBanner();
-}
-boot();
-</script>
-</body>
-</html>
+$('btnRunAI').addEventListener('click', () => runDetectionWithEngine('ai'));
+$('btnRunOCR').addEventListener('click', () => runDetectionWithEngine('ocr'));
+```
+
+**۳-د) در انتهای `boot()` یا هر جایی که `renderThumbs()` صدا زده می‌شود، آن را به `renderBothThumbs()` تغییر دهید.**
+
+مثلاً در تابع `boot()`:
+```javascript
+renderStudents(); renderBothThumbs(); renderRecords();
+```
+
+**۳-ه) در تابع `updateAiBanner()`، این خط را حذف کنید:**
+```javascript
+$('btnRunLabel').textContent = `تشخیص با ${provLabel}`;
+```
+(چون دیگر دکمه‌ی تک‌عنوانی وجود ندارد — دو دکمه ثابت داریم.)
+
+و جایگزینش کنید با:
+```javascript
+// Optional: brief status text in banner
 ```
 
 ---
 
-## راهنمای سریع استفاده از تنظیمات جدید
+## نحوه استفاده
 
-پس از آپلود و باز شدن نسخه جدید:
+**۱. اگر کل اسکرین‌شات لیست حاضران را دارید** (رایج‌ترین حالت):
+- اسکرین‌شات‌ها را در بخش **🟢 حاضرین** آپلود کنید
+- یکی از دو دکمه را بزنید
+- غایبین = لیست کلاس − تشخیص‌داده‌شده‌ها
 
-**۱. اگر می‌خواهید از Gemini استفاده کنید:**
-- ⚙️ تنظیمات → بخش «✨ کلید Gemini» → کلید را وارد کنید
-- مدل پیش‌فرض `gemini-1.5-flash` بماند (سریع و دقیق)
-- 💾 ذخیره → 🔍 تست اتصال → اگر سبز شد، آماده است
+**۲. اگر اسکرین‌شات لیست غایبان را دارید** (مثلاً از تیکت پشتیبانی):
+- در بخش **🔴 غایبین** آپلود کنید
+- مستقیم به‌عنوان لیست غایبین ثبت می‌شود
 
-**۲. اگر می‌خواهید از OpenRouter استفاده کنید:**
-- اول بروید `openrouter.ai/keys` و کلید رایگان بگیرید (با VPN)
-- ⚙️ تنظیمات → بخش «🌐 کلید OpenRouter» → کلید را وارد کنید
-- مدل `google/gemma-3-27b-it:free` پیشنهاد من است
-- 💾 ذخیره → 🔍 تست اتصال
+**۳. اگر هر دو را دارید:**
+- هر دو بخش را آپلود کنید
+- دقت بالاتر می‌رود (اگر اسمی اشتباهاً در غایبین باشد ولی در حاضران دیده شود، حاضر حساب می‌شود)
 
-**۳. اگر هیچ کلیدی ندارید:**
-- ⚙️ تنظیمات → «موتور فعال» → **OCR محلی** را انتخاب کنید
-- 💾 ذخیره → بدون نیاز به کلید کار می‌کند
-
-**۴. حالت خودکار (پیشنهاد اصلی):**
-- ⚙️ تنظیمات → «موتور فعال» → **خودکار**
-- برنامه خودش تشخیص می‌دهد کدام کلید را دارید و از همان استفاده می‌کند
+**۴. دکمه انتخاب:**
+- **✨ تشخیص با هوش مصنوعی**: از Gemini یا OpenRouter (پیکربندی‌شده در تنظیمات ⚙️) استفاده می‌کند
+- **⚡ تشخیص با OCR**: همیشه در دسترس، بدون نیاز به کلید
 
 ---
 
-## نکته‌های مهم
+## تنها یک نکته
 
-- **دکمه «تست اتصال»** قبل از استفاده واقعی، اعتبار کلید را چک می‌کند. اگر خطا داد، پیام مشخص می‌گوید چه مشکلی هست.
-- **دکمه تشخیص اصلی** حالا نام موتور فعال را نشان می‌دهد، مثلاً «تشخیص با ✨ Gemini».
-- **پیام بالای صفحه تشخیص** واضح می‌گوید در حال حاضر کدام موتور انتخاب شده و آماده است یا نیاز به تنظیم دارد.
-- کلیدها فقط روی گوشی خودتان ذخیره می‌شوند و به هیچ سروری نمی‌روند (به جز خود گوگل یا OpenRouter که خودشان مقصد درخواست هستند).
+در تنظیمات ⚙️ بخش «موتور تشخیص» می‌توانید بگذارید روی **خودکار** یا هر کدام را دستی انتخاب کنید. اما دکمه‌های دوگانه در صفحه تشخیص **همیشه** دو گزینه را مستقل ارائه می‌دهند:
+- دکمه AI → Gemini اگر کلید دارید، وگرنه OpenRouter
+- دکمه OCR → Tesseract محلی
 
-اگر روی تست هر موتور به خطایی برخوردید، پیام دقیق خطا را برایم بفرستید تا رفعش کنم.
+اگر کلید AI ندارید، دکمه AI پیام راهنما نشان می‌دهد و متوقف می‌شود. دکمه OCR همیشه کار می‌کند.
