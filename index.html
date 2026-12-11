@@ -1,3 +1,35 @@
+# چرا خطای 404؟
+
+این خطا هیچ ربطی به کلید شما ندارد. مشکل این است که **`gemini-1.5-flash` بازنشسته شده** و گوگل این مدل را در API از دسترس خارج کرده است. هر درخواستی به این مدل الان `404 Not Found` برمی‌گرداند.
+
+## راه‌حل
+
+سه تغییر لازم است:
+
+1. **مدل پیش‌فرض به `gemini-2.0-flash`** تغییر می‌کند (مدل پایدار و رایگان فعلی).
+2. **مهاجرت خودکار:** اگر تنظیمات قبلی شما روی `gemini-1.5-flash` مانده باشد، برنامه خودش آن را به `gemini-2.0-flash` تغییر می‌دهد.
+3. **دکمه جدید:** در تنظیمات می‌توانید روی «📋 دریافت لیست مدل‌ها» بزنید تا برنامه مستقیماً از گوگل بپرسد چه مدل‌هایی در دسترس است و همان‌ها را در منو نشان دهد. اگر باز هم روزی مدلی بازنشسته شد، با یک کلیک می‌بینید چه چیزی در دسترس است.
+
+## پیام خطای دقیق‌تر
+
+اگر باز هم خطایی بیاید، متن واقعی گوگل نمایش داده می‌شود، نه فقط شماره 404. مثلاً `models/gemini-2.0-flash is not found` یا `API key not valid`.
+
+---
+
+# راهنمای آپلود (همان ۵ قدم)
+
+1. `github.com` → پروژه خود → روی `index.html` کلیک → **✏️ Edit**
+2. **Ctrl+A** → **Delete**
+3. کد زیر را کامل یکجا کپی و Paste کنید
+4. پایین صفحه **Commit changes**
+5. ۳۰ ثانیه بعد در آیفون صفحه را Refresh کنید
+
+**بعد از آپلود:** اول برو تنظیمات ⚙️ → روی «📋 دریافت لیست مدل‌ها» بزن → یکی از مدل‌ها انتخاب می‌شود → «🔍 تست اتصال Gemini» → اگر سبز شد، ذخیره کن.
+
+---
+
+# کد کامل
+
 ```html
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -197,7 +229,7 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 .provider-name{font-size:13px;font-weight:800}
 .provider-name.gemini{color:#6ba4ff}
 .provider-name.openrouter{color:#c084fc}
-.provider-badge{font-size:10px;padding:2px 7px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-3);font-weight:600}
+.provider-badge{font-size:10px;padding:2px 7px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-3);font-weight:600;margin-right:auto}
 .provider-badge.active{color:var(--green);border-color:var(--green-bd);background:var(--green-bg)}
 </style>
 </head>
@@ -399,15 +431,18 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 <div class="form-group">
 <label class="form-label">مدل</label>
 <select id="setGeminiModel">
-<option value="gemini-1.5-flash">gemini-1.5-flash (پیشنهادی)</option>
-<option value="gemini-2.0-flash-exp">gemini-2.0-flash-exp</option>
-<option value="gemini-1.5-flash-8b">gemini-1.5-flash-8b (سریع‌تر)</option>
+<option value="gemini-2.0-flash">gemini-2.0-flash (پیشنهادی)</option>
+<option value="gemini-2.5-flash">gemini-2.5-flash</option>
+<option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (سریع‌تر)</option>
 </select>
 </div>
 <div class="btn-row">
+<button class="btn btn-ghost btn-sm" id="btnListGeminiModels" style="width:100%">📋 دریافت لیست مدل‌های موجود از گوگل</button>
+</div>
+<div class="btn-row" style="margin-top:8px">
 <button class="btn btn-secondary btn-sm" id="btnTestGemini" style="width:100%">🔍 تست اتصال Gemini</button>
 </div>
-<div class="help-note" style="margin-top:8px"><i>💡</i><span>از <strong>aistudio.google.com/apikey</strong> بگیرید (نیاز به VPN)</span></div>
+<div class="help-note" style="margin-top:8px"><i>💡</i><span>از <strong>aistudio.google.com/apikey</strong> بگیرید (نیاز به VPN). اگر خطای 404 گرفتید، روی دکمه «دریافت لیست مدل‌ها» بزنید تا مدل‌های سالم فعلی بارگذاری شوند.</span></div>
 </div>
 
 <div class="provider-box">
@@ -485,6 +520,7 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
+const DEPRECATED_GEMINI_MODELS = ['gemini-1.5-flash','gemini-1.5-pro','gemini-1.5-flash-8b','gemini-1.5-flash-latest','gemini-2.0-flash-exp','gemini-pro'];
 const state = {
 students: [],
 screenshotsPresent: [],
@@ -497,7 +533,7 @@ settings: {
 teacher: 'یعقوب رئیسی',
 school: 'سوم ابتدایی سنجانی بمانی',
 geminiKey: '',
-geminiModel: 'gemini-1.5-flash',
+geminiModel: 'gemini-2.0-flash',
 openrouterKey: '',
 openrouterModel: 'google/gemma-3-27b-it:free',
 openrouterCustom: ''
@@ -569,6 +605,7 @@ if (d && (Array.isArray(d.students) || d.students)) {
 state.students = d.students || [];
 state.records = d.records || [];
 state.settings = { ...state.settings, ...(d.settings || {}) };
+migrateModels();
 return;
 }
 } catch(e) { console.warn(e); }
@@ -579,8 +616,15 @@ const d = JSON.parse(raw);
 state.students = d.students || [];
 state.records = d.records || [];
 state.settings = { ...state.settings, ...(d.settings || {}) };
+migrateModels();
 }
 } catch(e) { console.warn(e); }
+}
+function migrateModels() {
+if (DEPRECATED_GEMINI_MODELS.includes(state.settings.geminiModel)) {
+state.settings.geminiModel = 'gemini-2.0-flash';
+}
+if (!state.settings.geminiModel) state.settings.geminiModel = 'gemini-2.0-flash';
 }
 
 function toast(msg, type = '') {
@@ -588,7 +632,7 @@ const el = $('toast');
 el.textContent = msg;
 el.className = 'toast show ' + type;
 clearTimeout(el._t);
-el._t = setTimeout(() => el.classList.remove('show'), 3000);
+el._t = setTimeout(() => el.classList.remove('show'), 3500);
 }
 async function copyText(txt) {
 try { await navigator.clipboard.writeText(txt); return true; }
@@ -775,12 +819,27 @@ if (text) $('progressText').textContent = text;
 
 const VISION_PROMPT = 'این تصویر اسکرین‌شات لیست اعضای یک گروه واتساپ است. تمام اسم افراد را استخراج کن، هر نام در یک خط جداگانه. فقط اسم اشخاص را برگردان، بدون شماره، ایموجی، یا متن اضافی.';
 
+function extractApiError(status, bodyText, provName) {
+let msg = bodyText || '';
+try {
+const j = JSON.parse(bodyText);
+if (j?.error?.message) msg = j.error.message;
+} catch(_) {}
+let hint = '';
+if (status === 404) hint = ' (مدل موجود نیست — در تنظیمات روی «دریافت لیست مدل‌ها» بزنید)';
+else if (status === 401 || status === 403) hint = ' (کلید معتبر نیست یا دسترسی ندارد)';
+else if (status === 429) hint = ' (محدودیت درخواست — کمی صبر کنید)';
+else if (status === 400) hint = ' (درخواست نامعتبر — مدل یا کلید را بررسی کنید)';
+throw new Error(`${provName} ${status}${hint}: ${msg.slice(0,180)}`);
+}
+
 async function detectWithGemini(files, apiKey, model, label) {
 const all = [];
 for (let i = 0; i < files.length; i++) {
 setProgress(10 + Math.round(i/files.length*60), `✨ Gemini · ${label} · تصویر ${faNum(i+1)} از ${faNum(files.length)}…`);
 const b64 = await fileToBase64(files[i]);
-const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+const res = await fetch(url, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ contents: [{ parts: [
@@ -788,7 +847,10 @@ body: JSON.stringify({ contents: [{ parts: [
 { inline_data: { mime_type: files[i].type || 'image/jpeg', data: b64 } }
 ]}]})
 });
-if (!res.ok) { const err = await res.text(); throw new Error(`Gemini ${res.status}: ${err.slice(0,150)}`); }
+if (!res.ok) {
+const err = await res.text();
+extractApiError(res.status, err, `Gemini [${model}]`);
+}
 const data = await res.json();
 const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 txt.split(/\n+/).forEach(l => {
@@ -821,7 +883,10 @@ content: [
 }]
 })
 });
-if (!res.ok) { const err = await res.text(); throw new Error(`OpenRouter ${res.status}: ${err.slice(0,150)}`); }
+if (!res.ok) {
+const err = await res.text();
+extractApiError(res.status, err, `OpenRouter [${model}]`);
+}
 const data = await res.json();
 const txt = data?.choices?.[0]?.message?.content || '';
 txt.split(/\n+/).forEach(l => {
@@ -882,7 +947,7 @@ setProgress(5, 'در حال آماده‌سازی…');
 
 const extract = async (files, label) => {
 if (!files.length) return '';
-if (engineKind === 'gemini') return detectWithGemini(files, state.settings.geminiKey, state.settings.geminiModel || 'gemini-1.5-flash', label);
+if (engineKind === 'gemini') return detectWithGemini(files, state.settings.geminiKey, state.settings.geminiModel || 'gemini-2.0-flash', label);
 if (engineKind === 'openrouter') {
 const model = state.settings.openrouterModel === '__custom__'
 ? (state.settings.openrouterCustom || '').trim()
@@ -939,7 +1004,7 @@ toast(`${faNum(finalAbsentNames.length)} غایب تشخیص داده شد`, 'su
 console.error(err);
 toast('خطا: ' + (err.message||err), 'error');
 setProgress(0, 'خطا');
-setTimeout(() => $('progressBlock').classList.remove('active'), 3000);
+setTimeout(() => $('progressBlock').classList.remove('active'), 4000);
 } finally {
 btnAI.disabled = false; btnOCR.disabled = false;
 }
@@ -1147,15 +1212,25 @@ function openSettings() {
 $('setTeacher').value = state.settings.teacher;
 $('setSchool').value = state.settings.school;
 $('setGeminiKey').value = state.settings.geminiKey || '';
-$('setGeminiModel').value = state.settings.geminiModel || 'gemini-1.5-flash';
+const modelVal = state.settings.geminiModel || 'gemini-2.0-flash';
+const selG = $('setGeminiModel');
+let foundG = false;
+for (let i=0; i<selG.options.length; i++) {
+if (selG.options[i].value === modelVal) { selG.selectedIndex = i; foundG = true; break; }
+}
+if (!foundG) {
+const opt = document.createElement('option');
+opt.value = modelVal; opt.textContent = modelVal;
+selG.appendChild(opt); selG.value = modelVal;
+}
 $('setOpenRouterKey').value = state.settings.openrouterKey || '';
-const modelVal = state.settings.openrouterModel || 'google/gemma-3-27b-it:free';
+const modelValO = state.settings.openrouterModel || 'google/gemma-3-27b-it:free';
 const sel = $('setOpenRouterModel');
 let found = false;
 for (let i=0; i<sel.options.length; i++) {
-if (sel.options[i].value === modelVal) { sel.selectedIndex = i; found = true; break; }
+if (sel.options[i].value === modelValO) { sel.selectedIndex = i; found = true; break; }
 }
-if (!found) { sel.value = '__custom__'; $('setOpenRouterCustom').value = modelVal; }
+if (!found) { sel.value = '__custom__'; $('setOpenRouterCustom').value = modelValO; }
 toggleCustomModel();
 updateProviderBadges();
 checkStorage().then(r => {
@@ -1171,7 +1246,7 @@ $('btnSaveSettings').addEventListener('click', () => {
 state.settings.teacher = $('setTeacher').value.trim() || 'معلم';
 state.settings.school = $('setSchool').value.trim() || '';
 state.settings.geminiKey = $('setGeminiKey').value.trim();
-state.settings.geminiModel = $('setGeminiModel').value;
+state.settings.geminiModel = $('setGeminiModel').value || 'gemini-2.0-flash';
 state.settings.openrouterKey = $('setOpenRouterKey').value.trim();
 state.settings.openrouterModel = $('setOpenRouterModel').value === '__custom__'
 ? $('setOpenRouterCustom').value.trim()
@@ -1184,6 +1259,54 @@ updateAiBanner();
 toast('تنظیمات ذخیره شد', 'success');
 });
 
+async function detectWithModelsList(apiKey) {
+const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=200`, {
+method: 'GET'
+});
+if (!res.ok) {
+const err = await res.text();
+extractApiError(res.status, err, 'Gemini models.list');
+}
+const data = await res.json();
+return (data?.models || [])
+.filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+.map(m => ({
+id: String(m.name || '').replace(/^models\//, ''),
+display: m.displayName || m.name
+}))
+.filter(m => m.id && !m.id.includes('embedding') && !m.id.includes('aqa') && !m.id.includes('imagen') && !m.id.includes('learnlm'));
+}
+
+$('btnListGeminiModels').addEventListener('click', async () => {
+const key = $('setGeminiKey').value.trim();
+if (!key) { toast('اول کلید را وارد کنید', 'error'); return; }
+const b = $('btnListGeminiModels');
+const orig = b.textContent;
+b.disabled = true; b.textContent = '⏳ در حال دریافت از گوگل…';
+try {
+const models = await detectWithModelsList(key);
+if (!models.length) throw new Error('هیچ مدل vision پیدا نشد');
+const sel = $('setGeminiModel');
+const preferredOrder = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const current = sel.value;
+sel.innerHTML = models.map(m => 
+`<option value="${esc(m.id)}">${esc(m.id)}${m.display && m.display !== m.id ? ' — ' + esc(m.display) : ''}</option>`
+).join('');
+let pick = preferredOrder.find(p => models.some(m => m.id === p)) 
+|| models.find(m => m.id.includes('flash') && !m.id.includes('lite'))?.id 
+|| models[0].id;
+if (models.some(m => m.id === current)) pick = current;
+sel.value = pick;
+let extras = models.filter(m => !preferredOrder.includes(m.id) && !m.id.includes('flash')).map(m=>m.id);
+toast(`✓ ${faNum(models.length)} مدل پیدا شد. انتخاب: ${pick}`, 'success');
+} catch(err) {
+console.error(err);
+toast('خطا: ' + (err.message||err), 'error');
+} finally {
+b.disabled = false; b.textContent = orig;
+}
+});
+
 async function testProvider(kind) {
 const b = kind === 'gemini' ? $('btnTestGemini') : $('btnTestOpenRouter');
 const orig = b.textContent;
@@ -1192,9 +1315,10 @@ try {
 const testB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 if (kind === 'gemini') {
 const key = $('setGeminiKey').value.trim();
-const model = $('setGeminiModel').value;
+const model = $('setGeminiModel').value || 'gemini-2.0-flash';
 if (!key) throw new Error('کلید خالی است');
-const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+const res = await fetch(url, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ contents: [{ parts: [
@@ -1202,8 +1326,8 @@ body: JSON.stringify({ contents: [{ parts: [
 { inline_data: { mime_type: 'image/png', data: testB64 } }
 ]}]})
 });
-if (!res.ok) { const e = await res.text(); throw new Error(`Gemini ${res.status}: ${e.slice(0,100)}`); }
-toast('✓ کلید Gemini معتبر است', 'success');
+if (!res.ok) { const e = await res.text(); extractApiError(res.status, e, `Gemini [${model}]`); }
+toast('✓ کلید و مدل Gemini معتبر است', 'success');
 } else {
 const key = $('setOpenRouterKey').value.trim();
 let model = $('setOpenRouterModel').value;
@@ -1226,8 +1350,8 @@ messages: [{ role: 'user', content: [
 ]}]
 })
 });
-if (!res.ok) { const e = await res.text(); throw new Error(`OpenRouter ${res.status}: ${e.slice(0,100)}`); }
-toast('✓ کلید OpenRouter معتبر است', 'success');
+if (!res.ok) { const e = await res.text(); extractApiError(res.status, e, `OpenRouter [${model}]`); }
+toast('✓ کلید و مدل OpenRouter معتبر است', 'success');
 }
 } catch(err) {
 console.error(err);
@@ -1249,7 +1373,7 @@ el.addEventListener('click', e => { if (e.target===el) el.classList.remove('open
 });
 
 $('btnBackup').addEventListener('click', () => {
-const data = { students: state.students, records: state.records, settings: state.settings, exportedAt: new Date().toISOString(), version: 7 };
+const data = { students: state.students, records: state.records, settings: state.settings, exportedAt: new Date().toISOString(), version: 8 };
 const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
 const a = document.createElement('a');
 a.href = URL.createObjectURL(blob);
@@ -1270,6 +1394,7 @@ if (!confirm('اطلاعات فعلی با فایل پشتیبان جایگزی�
 state.students = data.students || [];
 state.records = data.records || [];
 state.settings = { ...state.settings, ...(data.settings || {}) };
+migrateModels();
 save(); renderStudents(); renderRecords(); renderHomeRecent(); updateStats();
 $('settingsBackdrop').classList.remove('open');
 toast('بازیابی موفق بود', 'success');
@@ -1320,10 +1445,11 @@ function updateAiBanner() {
 const el = $('aiStatusBanner');
 const hasG = !!state.settings.geminiKey;
 const hasO = !!state.settings.openrouterKey;
+const gm = state.settings.geminiModel || 'gemini-2.0-flash';
 if (hasG && hasO) {
-el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">✨</div><div class="info-banner-body"><strong>هوش مصنوعی آماده است</strong><p>دکمه «تشخیص با هوش مصنوعی» از Gemini استفاده می‌کند (اولویت اول). OpenRouter به‌عنوان جایگزین موجود است.</p></div></div>`;
+el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">✨</div><div class="info-banner-body"><strong>هوش مصنوعی آماده است</strong><p>Gemini فعال با مدل <code style="background:#0a0a0a;padding:1px 5px;border-radius:4px;color:var(--yellow)">${esc(gm)}</code> · OpenRouter هم به‌عنوان جایگزین موجود است.</p></div></div>`;
 } else if (hasG) {
-el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">✨</div><div class="info-banner-body"><strong>Gemini فعال است</strong><p>دکمه «تشخیص با هوش مصنوعی» از Gemini استفاده می‌کند.</p></div></div>`;
+el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">✨</div><div class="info-banner-body"><strong>Gemini فعال است</strong><p>مدل: <code style="background:#0a0a0a;padding:1px 5px;border-radius:4px;color:var(--yellow)">${esc(gm)}</code></p></div></div>`;
 } else if (hasO) {
 el.innerHTML = `<div class="info-banner green"><div class="info-banner-icon">🌐</div><div class="info-banner-body"><strong>OpenRouter فعال است</strong><p>دکمه «تشخیص با هوش مصنوعی» از OpenRouter استفاده می‌کند.</p></div></div>`;
 } else {
@@ -1333,6 +1459,7 @@ el.innerHTML = `<div class="info-banner yellow"><div class="info-banner-icon">�
 
 async function boot() {
 await load();
+migrateModels();
 state.currentSession = { classType: 'آنلاین', dateFa: todayJalali(), weekday: todayWeekday() };
 $('dateFa').value = state.currentSession.dateFa;
 $('weekdaySel').value = state.currentSession.weekday;
@@ -1350,3 +1477,20 @@ boot();
 </body>
 </html>
 ```
+
+---
+
+# بعد از آپلود این کارها را انجام دهید
+
+**۱. اگر قبلاً کلید Gemini را ذخیره کرده بودید:** برنامه خودش مدل را به `gemini-2.0-flash` تغییر می‌دهد. فقط صفحه را Refresh کنید.
+
+**۲. اگر کلید Gemini را دوباره وارد می‌کنید:**
+- ⚙️ تنظیمات → کلید را در فیلد `AIza...` بگذارید
+- روی «📋 دریافت لیست مدل‌های موجود از گوگل» بزنید
+- برنامه از گوگل می‌پرسد چه مدل‌هایی الان در دسترس هستند و همان‌ها را در منو می‌گذارد
+- «🔍 تست اتصال Gemini» بزنید
+- اگر پیام سبز «✓ کلید و مدل Gemini معتبر است» دیدید، ذخیره کنید
+
+**۳. اگر باز هم خطا داد:** متن کامل خطا را کپی و برایم بفرستید. الان پیام‌های خطا دقیق هستند و می‌گویند مشکل کجاست (مثلاً «کلید معتبر نیست» یا «این مدل در دسترس نیست»).
+
+**۴. اگر VPN داشته باشید:** احتمالاً بعد از تغییر به `gemini-2.0-flash` بدون هیچ تنظیم اضافه‌ای کار می‌کند، چون این مدل پایدار است و هنوز بازنشسته نشده.
