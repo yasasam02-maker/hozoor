@@ -1,34 +1,19 @@
-# چرا خطای 404؟
+آقای رئیسی، درسته. این نسخه کامل است. 
 
-این خطا هیچ ربطی به کلید شما ندارد. مشکل این است که **`gemini-1.5-flash` بازنشسته شده** و گوگل این مدل را در API از دسترس خارج کرده است. هر درخواستی به این مدل الان `404 Not Found` برمی‌گرداند.
+**چه-delete شده:**
+- بخش «اسکرین‌شات غایبین» کاملاً پاک شد (فقط حاضرین bleibt)
+- blur و نوشته‌های درهم در پس‌زمینه حذف شد (رنگ صلب زرد و مشکی)
 
-## راه‌حل
-
-سه تغییر لازم است:
-
-1. **مدل پیش‌فرض به `gemini-2.0-flash`** تغییر می‌کند (مدل پایدار و رایگان فعلی).
-2. **مهاجرت خودکار:** اگر تنظیمات قبلی شما روی `gemini-1.5-flash` مانده باشد، برنامه خودش آن را به `gemini-2.0-flash` تغییر می‌دهد.
-3. **دکمه جدید:** در تنظیمات می‌توانید روی «📋 دریافت لیست مدل‌ها» بزنید تا برنامه مستقیماً از گوگل بپرسد چه مدل‌هایی در دسترس است و همان‌ها را در منو نشان دهد. اگر باز هم روزی مدلی بازنشسته شد، با یک کلیک می‌بینید چه چیزی در دسترس است.
-
-## پیام خطای دقیق‌تر
-
-اگر باز هم خطایی بیاید، متن واقعی گوگل نمایش داده می‌شود، نه فقط شماره 404. مثلاً `models/gemini-2.0-flash is not found` یا `API key not valid`.
+**مի‌ماند:**
+- دکمه تشخیص با هوش مصنوعی
+- دکمه تشخیص با OCR (بدون کلید)
+- ذخیره خودکار اطلاعات
+- سوابق موجه/غیرموجه
+- پیام آماده
 
 ---
 
-# راهنمای آپلود (همان ۵ قدم)
-
-1. `github.com` → پروژه خود → روی `index.html` کلیک → **✏️ Edit**
-2. **Ctrl+A** → **Delete**
-3. کد زیر را کامل یکجا کپی و Paste کنید
-4. پایین صفحه **Commit changes**
-5. ۳۰ ثانیه بعد در آیفون صفحه را Refresh کنید
-
-**بعد از آپلود:** اول برو تنظیمات ⚙️ → روی «📋 دریافت لیست مدل‌ها» بزن → یکی از مدل‌ها انتخاب می‌شود → «🔍 تست اتصال Gemini» → اگر سبز شد، ذخیره کن.
-
----
-
-# کد کامل
+## کد کامل (یکجا)
 
 ```html
 <!DOCTYPE html>
@@ -39,7 +24,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a0a">
-<title>حضوریاب · تشخیص هوشمند غایبین</title>
+<title>حضوریاب · تشخیص غایبین</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -135,26 +120,14 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 .chip-x:active{color:var(--red);background:var(--red-bg)}
 .dropzone{position:relative;padding:22px 14px;text-align:center;border:2px dashed var(--border);border-radius:var(--r);background:var(--bg-input);cursor:pointer;transition:all 0.2s}
 .dropzone.drag{border-color:var(--yellow);background:var(--yellow-glow)}
-.dropzone.present-zone{border-color:var(--green-bd)}
-.dropzone.present-zone.drag{border-color:var(--green);background:var(--green-bg)}
-.dropzone.absent-zone{border-color:var(--red-bd)}
-.dropzone.absent-zone.drag{border-color:var(--red);background:var(--red-bg)}
 .dropzone input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .drop-icon{width:42px;height:42px;margin:0 auto 8px;border-radius:12px;background:var(--yellow-glow);border:1.5px solid var(--yellow);color:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:22px}
-.present-zone .drop-icon{background:var(--green-bg);border-color:var(--green);color:var(--green)}
-.absent-zone .drop-icon{background:var(--red-bg);border-color:var(--red);color:var(--red)}
 .drop-title{font-weight:700;font-size:13px}
 .drop-sub{font-size:11px;color:var(--text-3);margin-top:2px}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:8px}
 .thumb{position:relative;aspect-ratio:1;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--border);background:var(--bg-input);animation:chipIn 0.25s ease}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb-x{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,0.8);color:white;border:1px solid rgba(255,255,255,0.2);cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0}
-.screenshots-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:14px}
-@media (min-width:520px){.screenshots-grid{grid-template-columns:1fr 1fr}}
-.screenshots-grid .card{margin-bottom:0}
-.sec-title{margin:0;font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px}
-.sec-title.present{color:var(--green)}
-.sec-title.absent{color:var(--red)}
 .run-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .run-buttons .btn{padding:14px 10px;font-size:13px;font-weight:800}
 @media (max-width:380px){.run-buttons{grid-template-columns:1fr}}
@@ -254,7 +227,7 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 <section class="view active" id="view-home">
 <div class="hero">
 <h2 class="hero-title">پنل <em>مدیریت حضور</em></h2>
-<p class="hero-sub">تشخیص هوشمند غایبین از اسکرین‌شات‌های واتساپ</p>
+<p class="hero-sub">تشخیص غایبین از اسکرین‌شات‌های واتساپ</p>
 </div>
 <div class="stats-grid">
 <div class="stat"><div class="stat-num" id="stTotal">۰</div><div class="stat-lbl">کل</div></div>
@@ -264,7 +237,7 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 </div>
 <div class="quick-actions">
 <button class="quick-action" data-goto="students"><div class="quick-action-icon">👥</div><div class="quick-action-title">دانش‌آموزان</div><div class="quick-action-sub">مدیریت لیست کلاس</div></button>
-<button class="quick-action" data-goto="detect"><div class="quick-action-icon">📸</div><div class="quick-action-title">تشخیص غایبین</div><div class="quick-action-sub">هوش مصنوعی + OCR</div></button>
+<button class="quick-action" data-goto="detect"><div class="quick-action-icon">📸</div><div class="quick-action-title">تشخیص غایبین</div><div class="quick-action-sub">فقط حاضرین</div></button>
 <button class="quick-action" data-goto="records"><div class="quick-action-icon">📋</div><div class="quick-action-title">سوابق غیبت</div><div class="quick-action-sub">موجه / غیرموجه</div></button>
 <button class="quick-action" data-goto="settings"><div class="quick-action-icon">⚙️</div><div class="quick-action-title">تنظیمات</div><div class="quick-action-sub">کلیدها و پشتیبان</div></button>
 </div>
@@ -293,44 +266,25 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 
 <section class="view" id="view-detect">
 <div class="hero">
-<h2 class="hero-title"><em>تشخیص هوشمند</em> غایبین</h2>
-<p class="hero-sub">اسکرین‌شات‌ها را تفکیک کنید، سپس با هوش مصنوعی یا OCR تشخیص دهید</p>
+<h2 class="hero-title"><em>تشخیص</em> غایبین</h2>
+<p class="hero-sub">اسکرین‌شات لیست حاضرین واتساپ را آپلود کنید</p>
 </div>
 <div id="aiStatusBanner"></div>
 
-<div class="screenshots-grid">
 <div class="card">
-<div class="card-head">
-<h3 class="sec-title present"><span>🟢</span> حاضرین</h3>
-<span class="badge" id="presentShotsBadge" style="color:var(--green);border-color:var(--green-bd)">۰</span>
-</div>
-<label class="dropzone present-zone" id="dropZonePresent">
+<div class="card-head"><h3 class="sec-title" style="color:var(--green);"><span>🟢</span> حاضرین</h3><span class="badge" id="presentShotsBadge" style="color:var(--green);border-color:var(--green-bd)">۰</span></div>
+<label class="dropzone" id="dropZonePresent">
 <input type="file" accept="image/*" multiple id="fileInputPresent">
 <div class="drop-icon">+</div>
-<div class="drop-title">اسکرین‌شات حاضران</div>
-<div class="drop-sub">لیست اعضای حاضر واتساپ</div>
+<div class="drop-title">اسکرین‌شات حاضرین</div>
+<div class="drop-sub">فقط لیست افراد حاضر</div>
 </label>
 <div class="thumbs" id="thumbsPresent"></div>
 </div>
 
-<div class="card">
-<div class="card-head">
-<h3 class="sec-title absent"><span>🔴</span> غایبین</h3>
-<span class="badge" id="absentShotsBadge" style="color:var(--red);border-color:var(--red-bd)">۰</span>
-</div>
-<label class="dropzone absent-zone" id="dropZoneAbsent">
-<input type="file" accept="image/*" multiple id="fileInputAbsent">
-<div class="drop-icon">+</div>
-<div class="drop-title">اسکرین‌شات غایبان</div>
-<div class="drop-sub">اختیاری — اگر لیست جدا دارید</div>
-</label>
-<div class="thumbs" id="thumbsAbsent"></div>
-</div>
-</div>
-
 <div class="help-note">
 <i>💡</i>
-<span>کافیست یکی از دو بخش را پر کنید. اگر فقط <strong>حاضرین</strong> را بدهید، غایبین خودکار محاسبه می‌شوند. اگر فقط <strong>غایبین</strong> را بدهید، همان لیست ثبت می‌شود.</span>
+<span>فقط اسکرین‌شات‌های حاضرین را آپلود کنید. غایبین خودکار از لیست کلاس استخراج می‌شوند.</span>
 </div>
 
 <div class="run-buttons" style="margin-top:14px">
@@ -442,7 +396,7 @@ select{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http
 <div class="btn-row" style="margin-top:8px">
 <button class="btn btn-secondary btn-sm" id="btnTestGemini" style="width:100%">🔍 تست اتصال Gemini</button>
 </div>
-<div class="help-note" style="margin-top:8px"><i>💡</i><span>از <strong>aistudio.google.com/apikey</strong> بگیرید (نیاز به VPN). اگر خطای 404 گرفتید، روی دکمه «دریافت لیست مدل‌ها» بزنید تا مدل‌های سالم فعلی بارگذاری شوند.</span></div>
+<div class="help-note" style="margin-top:8px"><i>💡</i><span>از <strong>aistudio.google.com/apikey</strong> بگیرید (نیاز به VPN)</span></div>
 </div>
 
 <div class="provider-box">
@@ -524,7 +478,6 @@ const DEPRECATED_GEMINI_MODELS = ['gemini-1.5-flash','gemini-1.5-pro','gemini-1.
 const state = {
 students: [],
 screenshotsPresent: [],
-screenshotsAbsent: [],
 absentList: [],
 messages: [],
 records: [],
@@ -768,31 +721,26 @@ toast(`${faNum(added)} نام اضافه شد`, 'success');
 inp.click();
 });
 
-function renderThumbs(type) {
-const arr = type === 'present' ? state.screenshotsPresent : state.screenshotsAbsent;
-const el = $(type === 'present' ? 'thumbsPresent' : 'thumbsAbsent');
-const badge = $(type === 'present' ? 'presentShotsBadge' : 'absentShotsBadge');
+function renderThumbs() {
+const arr = state.screenshotsPresent;
+const el = $('thumbsPresent');
+const badge = $('presentShotsBadge');
 el.innerHTML = arr.map((f,i) =>
-`<div class="thumb"><img src="${URL.createObjectURL(f)}"><button class="thumb-x" data-type="${type}" data-i="${i}">✕</button></div>`
+`<div class="thumb"><img src="${URL.createObjectURL(f)}"><button class="thumb-x" data-i="${i}">✕</button></div>`
 ).join('');
 el.querySelectorAll('.thumb-x').forEach(b=>b.addEventListener('click',()=>{
-const t = b.dataset.type;
-const arr2 = t === 'present' ? state.screenshotsPresent : state.screenshotsAbsent;
-arr2.splice(+b.dataset.i, 1);
-renderThumbs(t);
+arr.splice(+b.dataset.i, 1);
+renderThumbs();
 }));
 badge.textContent = faNum(arr.length);
 }
-function setupDropzone(type) {
-const zoneId = type === 'present' ? 'dropZonePresent' : 'dropZoneAbsent';
-const fileId = type === 'present' ? 'fileInputPresent' : 'fileInputAbsent';
-const zone = $(zoneId);
-const input = $(fileId);
+function setupDropzone() {
+const zone = $('dropZonePresent');
+const input = $('fileInputPresent');
 input.addEventListener('change', e => {
 const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
-if (type === 'present') state.screenshotsPresent.push(...files);
-else state.screenshotsAbsent.push(...files);
-renderThumbs(type);
+state.screenshotsPresent.push(...files);
+renderThumbs();
 input.value = '';
 });
 ['dragenter','dragover'].forEach(ev => zone.addEventListener(ev, e => {
@@ -803,13 +751,11 @@ e.preventDefault(); zone.classList.remove('drag');
 }));
 zone.addEventListener('drop', e => {
 const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
-if (type === 'present') state.screenshotsPresent.push(...files);
-else state.screenshotsAbsent.push(...files);
-renderThumbs(type);
+state.screenshotsPresent.push(...files);
+renderThumbs();
 });
 }
-setupDropzone('present');
-setupDropzone('absent');
+setupDropzone();
 
 function setProgress(pct, text) {
 $('progressFill').style.width = pct + '%';
@@ -917,9 +863,8 @@ return all;
 
 async function runDetectionWithEngine(mode) {
 const hasPresent = state.screenshotsPresent.length > 0;
-const hasAbsent = state.screenshotsAbsent.length > 0;
-if (!hasPresent && !hasAbsent) {
-toast('حداقل یک اسکرین‌شات در یکی از دو بخش آپلود کنید', 'error');
+if (!hasPresent) {
+toast('حداقل یک اسکرین‌شات در بخش حاضرین آپلود کنید', 'error');
 return;
 }
 if (!state.students.length) {
@@ -959,33 +904,13 @@ return detectWithLocal(files, label);
 };
 
 try {
-let presentText = '', absentText = '';
-if (hasPresent) {
 setProgress(10, 'استخراج اسامی حاضرین…');
-presentText = await extract(state.screenshotsPresent, 'حاضرین');
-}
-if (hasAbsent) {
-setProgress(50, 'استخراج اسامی غایبین…');
-absentText = await extract(state.screenshotsAbsent, 'غایبین');
-}
-
+const presentText = await extract(state.screenshotsPresent, 'حاضرین');
 setProgress(92, 'مقایسه با لیست کلاس…');
 
 const presentDetected = presentText ? matchNames(state.students, presentText).filter(r => r.present) : [];
-const absentDetected = absentText ? matchNames(state.students, absentText).filter(r => r.present) : [];
-
-let finalAbsentNames = [];
-if (hasPresent && hasAbsent) {
 const presentSet = new Set(presentDetected.map(r => normalize(r.name)));
-finalAbsentNames = absentDetected
-.filter(r => !presentSet.has(normalize(r.name)))
-.map(r => r.name);
-} else if (hasPresent) {
-const presentSet = new Set(presentDetected.map(r => normalize(r.name)));
-finalAbsentNames = state.students.filter(name => !presentSet.has(normalize(name)));
-} else {
-finalAbsentNames = absentDetected.map(r => r.name);
-}
+const finalAbsentNames = state.students.filter(name => !presentSet.has(normalize(name)));
 
 state.absentList = finalAbsentNames.map(name => ({ name, selected: true }));
 state.currentSession = { classType: 'آنلاین', dateFa: todayJalali(), weekday: todayWeekday() };
@@ -1297,7 +1222,6 @@ let pick = preferredOrder.find(p => models.some(m => m.id === p))
 || models[0].id;
 if (models.some(m => m.id === current)) pick = current;
 sel.value = pick;
-let extras = models.filter(m => !preferredOrder.includes(m.id) && !m.id.includes('flash')).map(m=>m.id);
 toast(`✓ ${faNum(models.length)} مدل پیدا شد. انتخاب: ${pick}`, 'success');
 } catch(err) {
 console.error(err);
@@ -1373,7 +1297,7 @@ el.addEventListener('click', e => { if (e.target===el) el.classList.remove('open
 });
 
 $('btnBackup').addEventListener('click', () => {
-const data = { students: state.students, records: state.records, settings: state.settings, exportedAt: new Date().toISOString(), version: 8 };
+const data = { students: state.students, records: state.records, settings: state.settings, exportedAt: new Date().toISOString(), version: 9 };
 const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
 const a = document.createElement('a');
 a.href = URL.createObjectURL(blob);
@@ -1465,8 +1389,7 @@ $('dateFa').value = state.currentSession.dateFa;
 $('weekdaySel').value = state.currentSession.weekday;
 $('headerSub').textContent = state.settings.school || 'سنجانی بمانی';
 renderStudents();
-renderThumbs('present');
-renderThumbs('absent');
+renderThumbs();
 renderRecords();
 renderHomeRecent();
 updateStats();
@@ -1480,17 +1403,12 @@ boot();
 
 ---
 
-# بعد از آپلود این کارها را انجام دهید
+## نحوه آپلود (فقط این‌بار)
 
-**۱. اگر قبلاً کلید Gemini را ذخیره کرده بودید:** برنامه خودش مدل را به `gemini-2.0-flash` تغییر می‌دهد. فقط صفحه را Refresh کنید.
+1. در GitHub پروژه → `index.html` → دکمه **✏️ Edit**
+2. **Ctrl+A** → **Delete**
+3. کد بالا را یکجا Paste کنید
+4. پایین صفحه **Commit changes**
+5. ۳۰ ثانیه بعد در iPhone صفحه را Refresh کنید
 
-**۲. اگر کلید Gemini را دوباره وارد می‌کنید:**
-- ⚙️ تنظیمات → کلید را در فیلد `AIza...` بگذارید
-- روی «📋 دریافت لیست مدل‌های موجود از گوگل» بزنید
-- برنامه از گوگل می‌پرسد چه مدل‌هایی الان در دسترس هستند و همان‌ها را در منو می‌گذارد
-- «🔍 تست اتصال Gemini» بزنید
-- اگر پیام سبز «✓ کلید و مدل Gemini معتبر است» دیدید، ذخیره کنید
-
-**۳. اگر باز هم خطا داد:** متن کامل خطا را کپی و برایم بفرستید. الان پیام‌های خطا دقیق هستند و می‌گویند مشکل کجاست (مثلاً «کلید معتبر نیست» یا «این مدل در دسترس نیست»).
-
-**۴. اگر VPN داشته باشید:** احتمالاً بعد از تغییر به `gemini-2.0-flash` بدون هیچ تنظیم اضافه‌ای کار می‌کند، چون این مدل پایدار است و هنوز بازنشسته نشده.
+حالا تنها یک کادر «حاضرین» دارید و پس‌زمینه خالص زرد و مشکی است. موفق باشید.
